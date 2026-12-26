@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<title>IA que aprende Meowdoku</title>
+<meta name="claude:search" content="Uma rede neuronal que aprende sozinha a jogar Meowdoku, o puzzle de gatos do género Queens ou Star Battle. A pessoa vê a IA jogar num tabuleiro colorido, muda quantos jogos ela já treinou, vê a curva de aprendizagem e treina uma rede nova do zero no próprio browser. Fundo amarelo, gatos desenhados e gráficos simples.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Nunito:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff,#1d1528);--ink:light-dark(#2b1b3d,#f6effc);--suave:light-dark(#6a5b7b,#b9abc9);
+  --sol:light-dark(#ffcf3f,#43306a);--linha:light-dark(#e6dfec,#3a2d4d);--cartao:light-dark(#fff,#281d38);
+  --rosa:light-dark(#d92b63,#f0588a);--azul:light-dark(#2a6fdb,#4a8ff0);--tinta:#2b1b3d;--faixa:light-dark(#fde4ec,#2c1b36);--cheio:light-dark(#2b1b3d,#f78fb2);--sobre:light-dark(#fff,#1d1528)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Baloo 2",Nunito,system-ui,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,4.6vw,52px);font-weight:700;text-wrap:balance}
+h2{font-size:clamp(28px,3.2vw,38px);font-weight:700}
+p{margin:0;max-width:62ch}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.dentro{max-width:1160px;margin:auto}
+#topo{background:var(--sol)}
+#topo .dentro{display:grid;gap:22px clamp(24px,5vw,72px);grid-template-columns:minmax(0,1fr) minmax(0,520px);grid-template-areas:"t b" "c b";grid-template-rows:auto 1fr}
+#titulo{grid-area:t;display:grid;gap:12px;align-content:start}#titulo p{font-size:18px}
+#palco{grid-area:b;align-self:start}#controlos{grid-area:c;display:grid;gap:20px;align-content:start}
+.caixa{background:var(--cartao);border:3px solid var(--tinta);border-radius:22px;padding:14px;box-shadow:0 7px 0 var(--tinta)}
+:root[data-theme=dark] .caixa{border-color:#120b1c;box-shadow:0 7px 0 #120b1c}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .caixa{border-color:#120b1c;box-shadow:0 7px 0 #120b1c}}
+.cima{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;font-weight:700}
+.vidas{display:flex;gap:4px}.vidas svg{width:26px;height:26px;fill:var(--rosa)}.vidas .foi{fill:var(--linha)}
+.tab{display:grid;width:100%;aspect-ratio:1;border:3px solid var(--tinta);border-radius:12px;overflow:hidden;background:var(--tinta)}
+.casa{position:relative;display:flex;align-items:center;justify-content:center;min-height:0;border:0 solid var(--tinta)}
+.casa svg{width:86%;height:86%;display:block}
+.casa i{border-radius:50%;background:var(--tinta);opacity:.55}
+.casa.alvo::after{content:"";position:absolute;inset:7%;border:3px solid var(--tinta);border-radius:28%}
+.casa .x{width:52%;height:52%;stroke:#a30f3f;stroke-width:9;stroke-linecap:round;fill:none}
+.casa.nova svg{animation:pop .22s ease-out}
+@keyframes pop{from{transform:scale(.4)}to{transform:none}}
+.fala{min-height:3.1em;margin-top:10px;font-weight:600}
+label,.rot{font-weight:700;display:block}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--rosa);cursor:pointer}
+.marcas{display:flex;justify-content:space-between;font-size:13px;font-weight:600}
+.marcas span{width:0;display:flex;justify-content:center;white-space:nowrap}.marcas span:first-child{justify-content:flex-start}.marcas span:last-child{justify-content:flex-end}
+.fila{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:700 16px/1 Nunito,system-ui,sans-serif;min-height:44px;padding:0 16px;border:2px solid currentColor;border-radius:12px;background:transparent;color:var(--ink);cursor:pointer}
+button.cheio{background:var(--cheio);color:var(--sobre);border-color:var(--cheio)}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:hover{filter:brightness(1.08)}:focus-visible{outline:3px solid var(--azul);outline-offset:2px}
+.tam button{padding:0 12px;min-width:48px}
+.numeros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.num{font-size:clamp(34px,4.4vw,50px);font-weight:700;font-variant-numeric:tabular-nums}
+.numeros span{display:block;font-size:14px;line-height:1.3;font-weight:600}
+.graf{position:relative;margin-top:18px}.graf svg{width:100%;height:300px;display:block;touch-action:pan-y}
+.graf text{font:600 13px Nunito,system-ui,sans-serif;fill:var(--suave)}
+.leg{display:flex;flex-wrap:wrap;gap:6px 20px;font-weight:600;font-size:15px}.leg b{display:inline-block;width:18px;height:4px;border-radius:2px;margin-right:8px;vertical-align:middle}
+.dica{position:absolute;top:0;pointer-events:none;background:var(--tinta);color:#fff;border-radius:10px;padding:8px 12px;font-size:14px;line-height:1.4;font-weight:600;white-space:nowrap;visibility:hidden}
+.cab{display:grid;gap:10px;margin-bottom:18px}
+details{margin-top:20px}summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+table{border-collapse:collapse;width:100%;max-width:640px;font-variant-numeric:tabular-nums}
+th,td{padding:9px 8px 9px 0;border-bottom:1px solid var(--linha);text-align:right}th:first-child,td:first-child{text-align:left}
+#vivo{background:var(--faixa)}
+.duas{display:grid;gap:clamp(24px,4vw,56px);grid-template-columns:minmax(0,340px) minmax(0,1fr);align-items:start}
+.passos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin:22px 0 0;padding:0;list-style:none}
+.passos strong{display:block;font:700 22px/1.2 "Baloo 2",Nunito,sans-serif;margin-bottom:4px}
+.nota{color:var(--suave);font-size:15px;margin-top:22px}
+@media(max-width:820px){#topo .dentro{grid-template-columns:minmax(0,1fr);grid-template-areas:"t" "b" "c"}.passos{grid-template-columns:minmax(0,1fr);gap:18px}.duas{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}}
+@media(max-width:620px){.duas{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1080px){.marcas .meio{visibility:hidden}.numeros{gap:12px}.num{font-size:clamp(30px,3.6vw,38px)}}
+@media(max-width:480px){.numeros span{font-size:13px}}
+@media(prefers-reduced-motion:reduce){.casa.nova svg{animation:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="gato" viewBox="0 0 64 64">
+    <path d="M9 13q0-6 6-3l10 7q7-2 14 0l10-7q6-3 6 3v23q0 20-23 20T9 36z" fill="#fff" stroke="#2b1b3d" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M14 16v9l7-5zM50 16v9l-7-5z" fill="#ff9eb5"/>
+    <path d="M27 18v6M32 17v8M37 18v6" stroke="#ff9d3c" stroke-width="3.5" stroke-linecap="round"/>
+    <ellipse cx="22" cy="35" rx="4" ry="5" fill="#2b1b3d"/><ellipse cx="42" cy="35" rx="4" ry="5" fill="#2b1b3d"/>
+    <circle cx="23.5" cy="33" r="1.5" fill="#fff"/><circle cx="43.5" cy="33" r="1.5" fill="#fff"/>
+    <path d="M29.5 41h5L32 44z" fill="#e5386d"/><path d="M32 44q-1 5-6 4M32 44q1 5 6 4M5 38l9 1M5 45l9-2M59 38l-9 1M59 45l-9-2" fill="none" stroke="#2b1b3d" stroke-width="2.2" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="vida" viewBox="0 0 24 24"><path d="M12 21C5 15.500 2 12 2 8a5 5 0 0 1 10-1.500A5 5 0 0 1 22 8c0 4-3 7.500-10 13z"/></symbol>
+</svg>
+
+<section id="topo" class="band"><div class="dentro">
+  <div id="titulo">
+    <h1>A IA que aprende Meowdoku</h1>
+    <p>Ninguém lhe disse as regras. Ela tenta pôr um gato, o jogo responde certo ou errado, e ela melhora a cada jogo.</p>
+  </div>
+  <div id="palco" class="caixa">
+    <div class="cima"><span id="placar"></span><span class="vidas" id="vidas" role="img"></span></div>
+    <div class="tab" id="tab" role="img"></div>
+    <p class="fala" id="fala"></p>
+  </div>
+  <div id="controlos">
+    <div>
+      <label for="treino">Jogos que já treinou: <span id="treinoTxt"></span></label>
+      <input type="range" id="treino" min="0" max="1" step="1">
+      <div class="marcas" id="marcas" aria-hidden="true"></div>
+    </div>
+    <div class="numeros" id="numeros"></div>
+    <div><span class="rot" id="rotTam">Tamanho do tabuleiro</span><div class="fila tam" id="tamanhos" role="group" aria-labelledby="rotTam"></div></div>
+    <div class="fila">
+      <button class="cheio" id="pausa"></button><button id="uma">Uma jogada</button><button id="novo">Novo puzzle</button><button id="rapido" aria-pressed="false">Rápido</button>
+    </div>
+  </div>
+</div></section>
+
+<section class="band"><div class="dentro">
+  <div class="cab"><h2>Quanto mais joga, melhor joga</h2>
+  <p>Resultado em 1000 puzzles <span id="tamGraf"></span> que ela nunca viu no treino. Ganhar é resolver com menos de 3 erros.</p></div>
+  <div class="leg"><span><b style="background:var(--rosa)"></b>Ganha</span><span><b style="background:var(--azul)"></b>Resolve sem nenhum erro</span></div>
+  <div class="graf"><svg id="curva" role="img" aria-label="Curva de aprendizagem"></svg><div class="dica"></div></div>
+  <details><summary>Ver os números de todos os tamanhos no fim do treino</summary>
+    <table><thead><tr><th>Tamanho</th><th>Ganha</th><th>Sem erros</th><th>Contra as regras</th></tr></thead><tbody id="tabela"></tbody></table></details>
+</div></section>
+
+<section id="vivo" class="band"><div class="dentro">
+  <div class="cab"><h2>Treina uma do zero, aqui</h2>
+  <p>Cria uma rede nova que não sabe nada e deixa-a jogar no teu browser. É mais pequena do que a de cima e só aprende um tamanho.</p>
+  <div class="fila"><button class="cheio" id="comecar">Começar treino</button><button id="outra" hidden>Recomeçar do zero</button>
+    <span class="fila tam" id="vivoTam" role="group" aria-label="Tamanho para treinar"></span></div></div>
+  <div class="duas">
+    <div class="caixa"><div class="cima"><span id="vivoPlacar"></span><span class="vidas" id="vivoVidas" role="img"></span></div>
+      <div class="tab" id="vivoTab" role="img"></div></div>
+    <div>
+      <div class="numeros"><div><div class="num" id="vJogos">0</div><span>jogos treinados</span></div><div><div class="num" id="vVit">0%</div><span>ganha, em 100 puzzles de teste</span></div><div><div class="num" id="vTempo">0 s</div><span>a treinar</span></div></div>
+      <div class="graf"><svg id="vivoCurva" role="img" aria-label="Vitórias durante o treino ao vivo"></svg><div class="dica"></div></div>
+      <p id="vivoFala" style="font-weight:600"></p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band"><div class="dentro">
+  <h2>Como é que ela aprende</h2>
+  <ol class="passos">
+    <li><strong>Olha</strong>Dá a cada casa uma nota: a probabilidade de ter lá um gato. São os pontos que vês no tabuleiro.</li>
+    <li><strong>Tenta</strong>Põe um gato na melhor casa. No treino arrisca às vezes outras, para descobrir coisas novas.</li>
+    <li><strong>Corrige-se</strong>Quando resolve o puzzle, revê o jogo e ajusta os seus <span id="nPesos"></span> números internos para acertar mais na próxima.</li>
+  </ol>
+  <p class="nota">Uma ajuda que lhe demos: a rede vê quais as casas que partilham linha, coluna, cor ou vizinhança. Que só pode haver um gato em cada grupo, e que os gatos não se tocam, descobriu ela a jogar.</p>
+</div></section>
+
+<script src="jogo.js"></script>
+<script src="rede.js"></script>
+<script src="pesos.js"></script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const CORES = ["#ff9eb5", "#8fd3ff", "#ffd166", "#a5e3a0", "#c9a7ff", "#ffb26b", "#7fe0d0", "#e9e2d3", "#b5c2da", "#f3f27a"];
+const VIDAS = 3, calmo = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const milhar = (x) => x >= 995000 ? (Math.round(x / 1e5) / 10).toLocaleString("pt-PT") + (x < 1.5e6 ? " milhão" : " milhões") : x >= 1000 ? Math.round(x / 1000) + " mil" : String(x);
+const pct = (v) => { const p = v * 100; return (p > 99 && p < 100 ? (Math.floor(p * 10) / 10).toLocaleString("pt-PT") : p > 0 && p < 1 ? p.toLocaleString("pt-PT", { maximumFractionDigits: 1 }) : Math.round(p)) + "%"; };
+const semente = () => (Math.random() * 2 ** 32) >>> 0;
+
+// ---------- cérebros já treinados ----------
+function meio(h) { // float16 -> número
+  const s = h & 0x8000 ? -1 : 1, e = (h >> 10) & 31, f = h & 1023;
+  return e === 0 ? s * f * 2 ** -24 : s * (1 + f / 1024) * 2 ** (e - 15);
+}
+const abertos = {};
+function cerebro(i) {
+  if (abertos[i]) return abertos[i];
+  const b = atob(CEREBROS.lista[i].pesos), r = new Rede(CEREBROS.h, CEREBROS.camadas);
+  for (let k = 0; k < r.total; k++) r.P[k] = meio(b.charCodeAt(2 * k) | (b.charCodeAt(2 * k + 1) << 8));
+  return (abertos[i] = r);
+}
+
+// ---------- um tabuleiro onde uma rede joga ----------
+class Mesa {
+  constructor(o) { Object.assign(this, o); this.rng = criarRng(semente()); this.ganhos = this.jogados = 0; }
+  novo(n) {
+    this.p = gerarPuzzle(n || this.p.n, this.rng);
+    this.estado = new Uint8Array(this.p.n ** 2);
+    this.erros = this.certos = 0; this.alvo = this.ultima = -1; this.fim = false;
+    this.pensar(); this.desenhar();
+  }
+  pensar() {
+    const z = this.rede().frente(this.p.n, this.p.reg, this.estado);
+    this.prob = Array.from(z, (v) => 1 / (1 + Math.exp(-v)));
+    this.alvo = -1;
+    z.forEach((v, i) => { if (!this.estado[i] && (this.alvo < 0 || v > z[this.alvo])) this.alvo = i; });
+    this.texto = "";
+  }
+  jogar() {
+    if (this.fim) return this.novo();
+    const n = this.p.n, i = this.alvo, certo = this.p.sol[Math.floor(i / n)] === i % n;
+    const onde = `linha ${Math.floor(i / n) + 1}, coluna ${(i % n) + 1}`, conf = pct(this.prob[i]);
+    this.estado[i] = certo ? 1 : 2; this.ultima = i;
+    certo ? this.certos++ : this.erros++;
+    this.fim = this.certos === n || this.erros === VIDAS;
+    if (this.fim) { this.jogados++; if (this.certos === n) this.ganhos++; this.alvo = -1; } else this.pensar();
+    this.texto = this.certos === n ? (this.erros ? `Resolvido com ${this.erros} ${this.erros === 1 ? "erro" : "erros"}.` : "Resolvido sem nenhum erro.")
+      : this.erros === VIDAS ? "Perdeu as 3 vidas. Vai tentar outro puzzle."
+      : certo ? `Acertou na ${onde}. Tinha ${conf} de certeza.` : `Falhou na ${onde}. Achava ${conf} provável.`;
+    this.desenhar();
+  }
+  desenhar() {
+    const { p: { n, reg }, estado, prob } = this, g = (i, j) => j < 0 || reg[i] === reg[j] ? 0 : 1;
+    this.tab.style.gridTemplate = `repeat(${n},minmax(0,1fr)) / repeat(${n},minmax(0,1fr))`;
+    this.tab.innerHTML = Array.from(reg, (c, i) => {
+      const L = i % n ? i - 1 : -1, T = i - n;
+      const borda = `border-width:${T < 0 ? 0 : g(i, T) ? 3 : 1}px 0 0 ${L < 0 ? 0 : g(i, L) ? 3 : 1}px;border-color:${"#2b1b3d" + (T >= 0 && !g(i, T) ? "33" : "")} transparent transparent ${"#2b1b3d" + (L >= 0 && !g(i, L) ? "33" : "")}`;
+      const dentro = estado[i] === 1 ? '<svg><use href="#gato"/></svg>' : estado[i] === 2 ? '<svg class="x" viewBox="0 0 64 64"><path d="M10 10 54 54M54 10 10 54"/></svg>'
+        : this.fim ? "" : `<i style="width:${(Math.sqrt(prob[i]) * 58).toFixed(1)}%;aspect-ratio:1"></i>`;
+      return `<div class="casa${i === this.alvo ? " alvo" : ""}${i === this.ultima ? " nova" : ""}" style="background:${CORES[c]};${borda}">${dentro}</div>`;
+    }).join("");
+    this.tab.setAttribute("aria-label", `Tabuleiro ${n} por ${n}: ${this.certos} de ${n} gatos no sítio, ${this.erros} erros`);
+    this.vidas.innerHTML = [0, 1, 2].map((k) => `<svg class="${k < VIDAS - this.erros ? "" : "foi"}"><use href="#vida"/></svg>`).join("");
+    this.vidas.setAttribute("aria-label", `${VIDAS - this.erros} vidas`);
+    this.placar.textContent = this.jogados ? `Ganhou ${this.ganhos} de ${this.jogados}` : `${this.certos} de ${n} gatos`;
+    if (this.fala) this.fala.textContent = this.texto || "Os pontos mostram onde ela acha que há gatos. Maior é mais provável.";
+  }
+}
+
+// ---------- gráfico de linhas em percentagem ----------
+function grafico(svg, dados) {
+  const dica = svg.nextElementSibling;
+  let xs = [];
+  const px = (v, W) => { // eixo em log para o treino longo, normal para o treino ao vivo
+    const { log, max } = dados(), f = log ? (Math.log10(Math.max(v, 500)) - Math.log10(500)) / (Math.log10(max) - Math.log10(500)) : v / max;
+    return 44 + f * (W - 62);
+  };
+  function desenhar() {
+    const d = dados(), W = svg.clientWidth, H = svg.clientHeight; if (!W) return;
+    const y = (v) => 12 + (1 - v) * (H - 44), ticks = d.log ? [0, 1000, 10000, 100000, d.max].filter((t, i, a) => i === a.length - 1 || t < d.max / 2) : [0, d.max / 2, d.max];
+    xs = d.pontos.map((p) => px(p.x, W));
+    let s = [0, .25, .5, .75, 1].map((v) => `<line x1="44" x2="${W - 18}" y1="${y(v)}" y2="${y(v)}" stroke="var(--linha)"/><text x="36" y="${y(v) + 4}" text-anchor="end">${v * 100}%</text>`).join("");
+    s += ticks.map((t, i) => `<text x="${px(t, W)}" y="${H - 8}" text-anchor="${i === ticks.length - 1 ? "end" : i ? "middle" : "start"}">${d.log ? milhar(t) : Math.round(t).toLocaleString("pt-PT")}${i === ticks.length - 1 ? " jogos" : ""}</text>`).join("");
+    if (d.marca !== undefined) s += `<line x1="${px(d.marca, W)}" x2="${px(d.marca, W)}" y1="12" y2="${y(0)}" stroke="var(--suave)" stroke-dasharray="4 4"/>`;
+    d.cores.forEach((cor, k) => {
+      if (!xs.length) return;
+      s += `<polyline fill="none" stroke="${cor}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${d.pontos.map((p, i) => xs[i].toFixed(1) + "," + y(p.v[k]).toFixed(1)).join(" ")}"/>`;
+      const j = d.marca === undefined ? xs.length - 1 : d.pontos.findIndex((p) => p.x === d.marca);
+      if (j >= 0) s += `<circle cx="${xs[j]}" cy="${y(d.pontos[j].v[k])}" r="5" fill="${cor}" stroke="var(--fundo,var(--bg))" stroke-width="2"/>`;
+    });
+    svg.innerHTML = s + '<line class="mira" y1="12" y2="' + y(0) + '" stroke="var(--ink)" visibility="hidden"/>';
+  }
+  const larga = () => { dica.style.visibility = "hidden"; svg.querySelector(".mira")?.setAttribute("visibility", "hidden"); };
+  svg.addEventListener("pointermove", (e) => {
+    if (!xs.length) return;
+    const x = e.clientX - svg.getBoundingClientRect().left, d = dados();
+    let i = 0; xs.forEach((v, k) => { if (Math.abs(v - x) < Math.abs(xs[i] - x)) i = k; });
+    const p = d.pontos[i], m = svg.querySelector(".mira");
+    m.setAttribute("x1", xs[i]); m.setAttribute("x2", xs[i]); m.setAttribute("visibility", "visible");
+    dica.innerHTML = `${p.x.toLocaleString("pt-PT")} jogos` + d.nomes.map((n, k) => `<br>${n}: ${pct(p.v[k])}`).join("");
+    dica.style.visibility = "visible";
+    dica.style.left = Math.min(Math.max(0, xs[i] + 12), svg.clientWidth - dica.offsetWidth) + "px";
+    if (xs[i] + 12 + dica.offsetWidth > svg.clientWidth) dica.style.left = Math.max(0, xs[i] - 12 - dica.offsetWidth) + "px";
+  });
+  svg.addEventListener("pointerleave", larga);
+  const ro = new ResizeObserver(desenhar); ro.observe(svg);
+  return desenhar;
+}
+
+// ---------- em cima: a rede já treinada ----------
+const lista = CEREBROS.lista, TAMANHOS = Object.keys(HISTORICO[0].res).map(Number), fimT = HISTORICO[HISTORICO.length - 1];
+let qual = lista.length - 1, tam = 8, corre = !calmo, rapido = false, relogio = 0;
+const mesa = new Mesa({ tab: $("tab"), vidas: $("vidas"), placar: $("placar"), fala: $("fala"), rede: () => cerebro(qual) });
+const curva = grafico($("curva"), () => ({
+  log: true, max: fimT.jogos, marca: lista[qual].jogos, nomes: ["Ganha", "Sem erros"], cores: ["var(--rosa)", "var(--azul)"],
+  pontos: HISTORICO.map((h) => ({ x: h.jogos, v: h.res[tam].slice(0, 2) })),
+}));
+function bater() { clearTimeout(relogio); if (corre) relogio = setTimeout(() => { mesa.jogar(); bater(); }, mesa.fim ? (rapido ? 500 : 1700) : rapido ? 110 : 850); }
+function atualizar() {
+  const h = HISTORICO.find((q) => q.jogos === lista[qual].jogos), [v, s, r] = h.res[tam];
+  $("treinoTxt").textContent = h.jogos.toLocaleString("pt-PT"); $("treino").value = qual;
+  $("treino").setAttribute("aria-valuetext", h.jogos.toLocaleString("pt-PT") + " jogos");
+  $("numeros").innerHTML = [[v, `ganha, em ${tam}×${tam}`], [s, "resolve sem nenhum erro"], [r, "das jogadas quebram uma regra à vista"]].map(([a, b]) => `<div><div class="num">${pct(a)}</div><span>${b}</span></div>`).join("");
+  $("pausa").textContent = corre ? "Pausa" : "Jogar"; $("tamGraf").textContent = `${tam}×${tam}`;
+  for (const b of $("tamanhos").children) b.setAttribute("aria-pressed", +b.dataset.n === tam);
+  curva();
+}
+$("treino").max = lista.length - 1;
+$("marcas").innerHTML = lista.map((c, i) => `<span class="${i && i < lista.length - 1 && i % 2 ? "meio" : ""}">${milhar(c.jogos).replace(" milhão", "M")}</span>`).join("");
+$("tamanhos").innerHTML = TAMANHOS.map((n) => `<button data-n="${n}">${n}×${n}</button>`).join("");
+$("tabela").innerHTML = TAMANHOS.map((n) => `<tr><td>${n}×${n}</td>${fimT.res[n].map((v) => `<td>${pct(v)}</td>`).join("")}</tr>`).join("");
+$("nPesos").textContent = cerebro(qual).total.toLocaleString("pt-PT");
+$("treino").addEventListener("input", (e) => { qual = +e.target.value; mesa.ganhos = mesa.jogados = 0; mesa.novo(); atualizar(); bater(); });
+$("tamanhos").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; tam = +b.dataset.n; mesa.ganhos = mesa.jogados = 0; mesa.novo(tam); atualizar(); bater(); });
+$("pausa").addEventListener("click", () => { corre = !corre; atualizar(); bater(); });
+$("uma").addEventListener("click", () => { corre = false; mesa.jogar(); atualizar(); bater(); });
+$("novo").addEventListener("click", () => { mesa.novo(); bater(); });
+$("rapido").addEventListener("click", (e) => { rapido = !rapido; e.currentTarget.setAttribute("aria-pressed", rapido); bater(); });
+mesa.novo(tam); atualizar(); bater();
+
+// ---------- em baixo: treino do zero, num Worker para não prender a página ----------
+function trabalho() {
+  let T, testes, ativo = false, tempo = 0, prox = 0, rel = 0;
+  function ciclo() {
+    if (!ativo) return;
+    const t = performance.now();
+    while (performance.now() - t < 150) { for (let i = 0; i < 8; i++) T.jogar(); T.aprender(16); T.aprender(16); }
+    tempo += performance.now() - t;
+    if (tempo >= prox) {
+      prox = tempo + 900;
+      const v = testes.filter((p) => jogarPuzzle(T.rede, p, 0, null, 3).resolvido).length / testes.length;
+      postMessage({ id: T.id, jogos: T.jogos, tempo, v, P: T.rede.P.slice() });
+    }
+    rel = setTimeout(ciclo, 0);
+  }
+  onmessage = ({ data: d }) => {
+    if (d.novo) {
+      const r = criarRng(d.seed + 1);
+      T = new Treinador(d.n, 16, 4, d.seed, 0.005); T.id = d.id; tempo = prox = 0;
+      testes = Array.from({ length: 100 }, () => gerarPuzzle(d.n, r));
+    }
+    clearTimeout(rel); ativo = d.ativo; // nunca dois ciclos ao mesmo tempo
+    if (ativo) ciclo();
+  };
+}
+const codigo = `const NMAX=${NMAX},ENTRADAS=${ENTRADAS};` + [criarRng, gerarSolucao, outraSolucao, vizinhos4, ligadaSem, crescerRegioes, gerarPuzzle, matVec, matTVec, externo, Rede, jogarPuzzle, Treinador, trabalho].map(String).join("\n") + "\ntrabalho();";
+const DEMORA = { 5: "cerca de 10 segundos", 6: "cerca de 20 segundos", 7: "cerca de um minuto", 8: "um a dois minutos" }, TURNO = 180000;
+let operario = null, treina = false, id = 0, vn = 5, vPontos = [], vRelogio = 0, vLimite = TURNO, vGasto = 0;
+const vRede = new Rede(16, 4, criarRng(semente()));
+const vMesa = new Mesa({ tab: $("vivoTab"), vidas: $("vivoVidas"), placar: $("vivoPlacar"), rede: () => vRede });
+const vCurva = grafico($("vivoCurva"), () => ({ log: false, max: Math.max(1000, ...vPontos.map((p) => p.x)), nomes: ["Ganha"], cores: ["var(--rosa)"], pontos: vPontos }));
+$("vivoCurva").style.setProperty("--fundo", "var(--faixa)");
+function vBater() { clearTimeout(vRelogio); if (treina) vRelogio = setTimeout(() => { vMesa.jogar(); vBater(); }, vMesa.fim ? 500 : 160); }
+function vBotoes() {
+  $("comecar").textContent = treina ? "Pausar treino" : vPontos.length ? "Continuar treino" : "Começar treino";
+  $("outra").hidden = !vPontos.length;
+  for (const b of $("vivoTam").children) b.setAttribute("aria-pressed", +b.dataset.n === vn);
+}
+function vLimpar() {
+  id++; vPontos = []; treina = false; operario?.postMessage({ ativo: false });
+  vRede.P.set(new Rede(16, 4, criarRng(semente())).P);
+  $("vJogos").textContent = "0"; $("vVit").textContent = "0%"; $("vTempo").textContent = "0 s";
+  vLimite = TURNO; vGasto = 0;
+  $("vivoFala").textContent = `Carrega em Começar treino. Em ${vn}×${vn} costuma aprender em ${DEMORA[vn]} num computador recente.`;
+  vMesa.ganhos = vMesa.jogados = 0; vMesa.novo(vn); vCurva(); vBotoes(); vBater();
+}
+function vReceber({ data: d }) {
+  if (d.id !== id) return;
+  vRede.P.set(d.P); vPontos.push({ x: d.jogos, v: [d.v] });
+  $("vJogos").textContent = d.jogos.toLocaleString("pt-PT"); $("vVit").textContent = pct(d.v); $("vTempo").textContent = Math.round(d.tempo / 1000) + " s";
+  const ult = vPontos.slice(-5), feito = ult.length === 5 && ult.every((p) => p.v[0] === 1), cansou = d.tempo > vLimite;
+  vGasto = d.tempo;
+  $("vivoFala").textContent = feito ? "Já ganha todos os puzzles de teste. Parei o treino, mas podes continuar." : cansou ? "Parei ao fim de 3 minutos para poupar bateria. Podes continuar." : d.v < 0.05 ? "Ainda joga à sorte. Está a juntar experiência." : d.v < 0.6 ? "Começou a perceber as regras." : d.v < 0.95 ? "Já raciocina, mas ainda falha alguns." : "Está quase perfeita.";
+  if (feito || cansou) { treina = false; operario.postMessage({ ativo: false }); }
+  vCurva(); vBotoes();
+}
+$("vivoTam").innerHTML = [5, 6, 7, 8].map((n) => `<button data-n="${n}">${n}×${n}</button>`).join("");
+$("vivoTam").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b || +b.dataset.n === vn) return; vn = +b.dataset.n; vLimpar(); });
+$("outra").addEventListener("click", () => { vLimpar(); $("comecar").click(); });
+$("comecar").addEventListener("click", () => {
+  if (!operario) {
+    operario = new Worker(URL.createObjectURL(new Blob([codigo], { type: "text/javascript" })));
+    operario.onmessage = vReceber;
+    operario.onerror = () => { treina = false; vBotoes(); $("vivoFala").textContent = "Este browser não deixou iniciar o treino. Experimenta no Chrome ou no Safari."; };
+  }
+  treina = !treina;
+  if (treina) vLimite = vGasto + TURNO;
+  operario.postMessage(vPontos.length || !treina ? { ativo: treina } : { novo: true, ativo: true, n: vn, seed: semente(), id });
+  if (treina && !vPontos.length) $("vivoFala").textContent = "Ainda joga à sorte. Está a juntar experiência.";
+  vBotoes(); vBater();
+});
+vLimpar();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+{"jogos": 1000000, "tamanhos": [5, 6, 7, 8, 9, 10], "h": 64, "camadas": 6, "lr": 0.002, "lote": 512, "jogos_por_ronda": 512, "passos_por_ronda": 8, "temp": 0.5, "memoria": 100000, "fotos": [0, 3000, 6000, 10000, 20000, 60000, 400000], "aval": 14, "saida": "modelos/novo", "seed": 0}

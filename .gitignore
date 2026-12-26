@@ -1,0 +1,10 @@
+.venv/
+.claude/
+__pycache__/
+.DS_Store
+dados/
+*.app/
+*.zip
+modelos/*.log
+modelos/final/
+docs/_*
