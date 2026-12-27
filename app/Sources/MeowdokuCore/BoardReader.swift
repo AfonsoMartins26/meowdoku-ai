@@ -14,7 +14,13 @@ public struct SeenBoard: Sendable {
     public var catCells: [Int] { marks.indices.filter { marks[$0] == .cat } }
 
     /// What is in this cell in a newer picture? Animations cover the cells around it, so only this one is checked.
-    public func mark(in image: PixelImage, at cell: Int) -> Mark { BoardReader.mark(in: image, x: center(of: cell).x, y: center(of: cell).y, side: cellSide) }
+    public func mark(in image: PixelImage, at cell: Int) -> Mark {
+        let (x, y) = center(of: cell)
+        // a dark message passing over the board is not a cat: around a cat the cell keeps its colour
+        let color = colors[board.regions[cell]], half = cellSide / 2
+        guard !BoardReader.isCovered(in: image, x: x, y: y, half: half, color: color) else { return .empty }
+        return BoardReader.mark(in: image, x: x, y: y, side: cellSide)
+    }
 }
 
 /// Reads a Meowdoku board from the pixels of the game window. Plain code, no network:
@@ -112,6 +118,24 @@ public enum BoardReader {
         }
         guard let top = bins.values.max(by: { $0.count < $1.count }) else { return PixelImage.Color(r: 0, g: 0, b: 0) }
         return PixelImage.Color(r: top.r / top.count, g: top.g / top.count, b: top.b / top.count)
+    }
+
+    /// Is something dark on top of this cell? A cat leaves its corners free, except for the tip of an ear.
+    static func isCovered(in image: PixelImage, x: Double, y: Double, half: Double, color: PixelImage.Color) -> Bool {
+        func isDark(_ dx: Double, _ dy: Double, atLeast part: Double) -> Bool {
+            var dark = 0, total = 0
+            for ax in stride(from: 0.74, through: 0.86, by: 0.03) {
+                for ay in stride(from: 0.74, through: 0.86, by: 0.03) {
+                    let px = Int((x + half * dx * ax).rounded()), py = Int((y + half * dy * ay).rounded())
+                    guard px >= 0, py >= 0, px < image.width, py < image.height else { continue }
+                    total += 1
+                    if image.color(px, py).brightest * 10 < color.brightest * 7 { dark += 1 }
+                }
+            }
+            return Double(dark) > part * Double(total)
+        }
+        let ears = [isDark(-1, -1, atLeast: 0.5), isDark(1, -1, atLeast: 0.5)], chin = [isDark(-1, 1, atLeast: 0.2), isDark(1, 1, atLeast: 0.2)]
+        return chin.contains(true) || !ears.contains(false) || edgeColor(of: image, x: x, y: y, half: half).brightest * 10 < color.brightest * 7
     }
 
     /// Cats are mostly black and crosses mostly white.

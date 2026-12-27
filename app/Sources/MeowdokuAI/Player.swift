@@ -165,36 +165,41 @@ final class Player: ObservableObject {
         let cells = plan.cells
         guard Set(start.catCells).isSubset(of: cells) else { return giveUp("The cats on screen don't match my solution", "I won't risk playing like this.") }
 
-        var placed = Set(start.catCells)
-        for (cell, sure) in zip(plan.cells, plan.sure) where !placed.contains(cell) {
-            var worked = false
-            for _ in 0..<3 where !worked {
-                guard isPlaying else { return say("Stopped", "Press Play to carry on.") }
-                show(start, placed: placed, planned: cells, target: cell)
-                let point = start.center(of: cell)
-                if let problem = await GameWindow.tap(x: point.x, y: point.y, times: 2) {
-                    isAsked = true
-                    return pause(Interruption(problem))
+        var placed = Set(start.catCells), checks = 0
+        while placed.count < size {
+            for (cell, sure) in zip(plan.cells, plan.sure) where !placed.contains(cell) {
+                var worked = false
+                for _ in 0..<3 where !worked {
+                    guard isPlaying else { return say("Stopped", "Press Play to carry on.") }
+                    show(start, placed: placed, planned: cells, target: cell)
+                    let point = start.center(of: cell)
+                    if let problem = await GameWindow.tap(x: point.x, y: point.y, times: 2) {
+                        isAsked = true
+                        return pause(Interruption(problem))
+                    }
+                    interruptedAt = nil
+                    say("Cat in row \(level.row(cell) + 1), column \(level.column(cell) + 1)", "The network is \(String(format: "%.1f", floor(sure * 1000) / 10))% sure")
+                    worked = await catAppeared(at: cell, in: start)
+                    if worked { break }
+                    // only tap again if the same board is still there, with nothing on top
+                    guard let image = await GameWindow.find()?.capture(), let now = try? BoardReader.read(image).get(), now.board == level else {
+                        worked = placed.count == size - 1 // that was the last cat and the board is gone: solved
+                        break
+                    }
+                    worked = now.marks[cell] == .cat
                 }
-                interruptedAt = nil
-                say("Cat in row \(level.row(cell) + 1), column \(level.column(cell) + 1)", "The network is \(String(format: "%.1f", floor(sure * 1000) / 10))% sure")
-                worked = await catAppeared(at: cell, in: start)
-                if worked { break }
-                // only tap again if the same board is still there, with nothing on top
-                guard let image = await GameWindow.find()?.capture(), let now = try? BoardReader.read(image).get(), now.board == level else {
-                    worked = placed.count == size - 1 // that was the last cat and the board is gone: solved
-                    break
+                guard worked else { // something must be covering the board
+                    guard playsAlways else { return giveUp("The game didn't take the cat", "Is there an ad or a message on top?") }
+                    blocked = (level, Date())
+                    return say("Something is covering the board", "Looking for a way out.")
                 }
-                worked = now.marks[cell] == .cat
+                placed.insert(cell)
+                show(start, placed: placed, planned: cells)
+                try? await Task.sleep(for: .milliseconds(isFast ? 60 : 350))
             }
-            guard worked else { // something must be covering the board
-                guard playsAlways else { return giveUp("The game didn't take the cat", "Is there an ad or a message on top?") }
-                blocked = (level, Date())
-                return say("Something is covering the board", "Looking for a way out.")
-            }
-            placed.insert(cell)
-            show(start, placed: placed, planned: cells)
-            try? await Task.sleep(for: .milliseconds(isFast ? 60 : 350))
+            placed.subtract(await missingCats(of: cells, in: start))
+            checks += 1
+            if placed.count < size, checks == 3 { return giveUp("The game didn't take every cat", "Is there an ad or a message on top?") }
         }
         levelsSolved += 1
         finishedBoard = level
@@ -211,6 +216,27 @@ final class Player: ObservableObject {
     }
 
     // MARK: - Learning
+
+    /// The game has the last word: which cats of the solution are still not on the screen?
+    private func missingCats(of cells: [Int], in level: SeenBoard) async -> [Int] {
+        var missing: [Int] = [], sameFor = 0, goneFor = 0
+        for _ in 0..<20 {
+            let image = await GameWindow.find()?.capture()
+            let reading = await Task.detached { image.map(BoardReader.read) }.value
+            if case .success(let now)? = reading, now.board == level.board {
+                let still = cells.filter { now.marks[$0] != .cat }
+                if still.isEmpty { return [] }
+                (sameFor, goneFor) = (still == missing ? sameFor + 1 : 0, 0)
+                missing = still
+                if sameFor == 3 { return missing }  // not just an animation in front of a cat
+            } else {
+                (sameFor, goneFor) = (0, goneFor + 1)
+                if goneFor == 8 { return [] }       // the board is gone, so the level is over
+            }
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+        return missing
+    }
 
     private func study(_ puzzle: Puzzle, ideas: Int) {
         studiedBoards.insert(puzzle.board)

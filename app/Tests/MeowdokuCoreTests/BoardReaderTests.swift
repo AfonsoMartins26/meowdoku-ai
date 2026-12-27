@@ -49,6 +49,18 @@ final class BoardReaderTests: XCTestCase {
         }
     }
 
+    /// The game shows dark messages over the board ("Hard level!"). They once passed for a cat.
+    func testADarkMessageIsNotACat() throws {
+        var random = SeededRandom(seed: 9)
+        let puzzle = PuzzleGenerator.make(size: 8, using: &random), cat = puzzle.catCells[0]
+        let empty = draw(puzzle, cats: [], crosses: []), seen = try BoardReader.read(empty).get()
+        var covered = empty.bytes
+        for y in 300..<700 { for x in 35..<595 { for c in 0..<3 { let i = (y * empty.width + x) * 4 + c; covered[i] = UInt8(Double(covered[i]) * 0.2) } } }
+        let message = PixelImage(width: empty.width, height: empty.height, bytes: covered)
+        for cell in 0..<64 { XCTAssertNotEqual(seen.mark(in: message, at: cell), .cat, "cell \(cell)") }
+        XCTAssertEqual(seen.mark(in: draw(puzzle, cats: [cat], crosses: []), at: cat), .cat)
+    }
+
     func testNoBoard() {
         let blank = PixelImage(width: 300, height: 400, bytes: [UInt8](repeating: 200, count: 300 * 400 * 4))
         guard case .failure(.noBoard) = BoardReader.read(blank) else { return XCTFail("saw a board that is not there") }
