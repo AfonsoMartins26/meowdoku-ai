@@ -37,6 +37,12 @@ public enum ScreenNavigator {
         return found
     }
 
+    /// The two top corners, where ads have their way out.
+    public static func corners(of image: PixelImage, titleBar: Int = 32) -> [PixelImage.Box] {
+        let width = min(150, Double(image.width) * 0.3).rounded(), height = min(90, Double(image.height) * 0.12).rounded()
+        return [Double(image.width) - width, 0].map { PixelImage.Box(x: $0, y: Double(titleBar), width: width, height: height) }
+    }
+
     /// A tiny picture of the screen (12 × 18), to recognise it when it comes back.
     public static func thumbnail(of image: PixelImage, titleBar: Int = 34) -> [UInt8] {
         let columns = 12, rows = 18, height = Double(image.height - titleBar)

@@ -7,6 +7,7 @@ import MeowdokuCore
 final class Brain {
     struct Plan { let cells: [Int]; let sure: [Double]; let ideas: Int }
     struct Opinion { let movesOn: Double; let word: String }
+    struct WayOut { let x: Double, y: Double, sure: Double, isSkip: Bool, hasLabel: Bool }
     enum News { case studiedLevel(again: Bool), studiedMistake, resting, stopped }
 
     /// Called whenever something happens while it studies.
@@ -64,6 +65,16 @@ final class Brain {
         if boxes.isEmpty { return [] }
         let answer = await ask(["do": "look", "buttons": boxes.map { Self.describe($0, in: image) }])
         return (answer["opinions"] as? [[String: Any]] ?? []).map { Opinion(movesOn: $0["moves_on"] as? Double ?? 0, word: $0["word"] as? String ?? "") }
+    }
+
+    /// The X or the "skip" symbol of an ad, if there is one in these corners of the screen.
+    func wayOut(in corners: [PixelImage.Box], of image: PixelImage) async -> WayOut? {
+        let answer = await ask(["do": "find_close", "corners": corners.map { Self.describe($0, in: image) }])
+        let found = zip(corners, answer["found"] as? [Any] ?? []).compactMap { corner, found -> WayOut? in
+            guard let found = found as? [String: Any], let x = found["x"] as? Double, let y = found["y"] as? Double, let sure = found["sure"] as? Double else { return nil }
+            return WayOut(x: corner.x + x, y: corner.y + y, sure: sure, isSkip: found["what"] as? String == "skip", hasLabel: found["labelled"] as? Bool ?? false)
+        }
+        return found.max { $0.sure < $1.sure }
     }
 
     // MARK: - Lessons

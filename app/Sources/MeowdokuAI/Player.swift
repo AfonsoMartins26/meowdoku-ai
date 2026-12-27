@@ -55,6 +55,8 @@ final class Player: ObservableObject {
     private struct Lesson { let tap: TaughtTap, button: PixelImage.Box?, image: PixelImage, at: Date }
     private var lastScreen: [UInt8] = []
     private var lastButtons: [PixelImage.Box] = []
+    private var lastWayOut: Brain.WayOut?                          // the X of an ad, seen in the last look
+    private var waitingForX: Date?                                 // since when an ad only offers "skip and open the store"
     private var pendingTap: PastTap?
     private var failedTaps: [PastTap] = []
     private var stuck: (since: Date, screen: [UInt8], image: PixelImage)?
@@ -215,8 +217,6 @@ final class Player: ObservableObject {
         return false
     }
 
-    // MARK: - Learning
-
     /// The game has the last word: which cats of the solution are still not on the screen?
     private func missingCats(of cells: [Int], in level: SeenBoard) async -> [Int] {
         var missing: [Int] = [], sameFor = 0, goneFor = 0
@@ -237,6 +237,8 @@ final class Player: ObservableObject {
         }
         return missing
     }
+
+    // MARK: - Learning
 
     private func study(_ puzzle: Puzzle, ideas: Int) {
         studiedBoards.insert(puzzle.board)
@@ -287,8 +289,8 @@ final class Player: ObservableObject {
         if pendingTap == nil, stuck == nil { say("Between levels", "Looking for the way to the next one.") }
         guard pendingTap == nil else { return }
 
-        func failedBefore(_ x: Double, _ y: Double) -> Bool {
-            failedTaps.contains { now.timeIntervalSince($0.at) < 60 && hypot($0.x - x, $0.y - y) < 0.05 && ScreenNavigator.difference($0.screen, screen) < 8 }
+        func failedBefore(_ x: Double, _ y: Double, inLast seconds: Double = 60) -> Bool {
+            failedTaps.contains { now.timeIntervalSince($0.at) < seconds && hypot($0.x - x, $0.y - y) < 0.05 && ScreenNavigator.difference($0.screen, screen) < 8 }
         }
         var choice: (x: Double, y: Double, reason: String)?, best = 0.9
         // confetti never stops falling, so it is enough that the button itself stays still
@@ -306,21 +308,32 @@ final class Player: ObservableObject {
             let known = notebook.taughtTaps.filter { !failedBefore($0.x, $0.y) }.map { ($0, ScreenNavigator.difference($0.screen, screen)) }.min { $0.1 < $1.1 }
             if let (tap, difference) = known, difference < 11 { choice = (tap.x, tap.y, "I remember: you taught me this one.") }
         }
+        // an ad: wait for its X, and tap it once it has been seen twice in the same place
+        let seenBefore = lastWayOut
+        lastWayOut = choice == nil ? await brain.wayOut(in: ScreenNavigator.corners(of: image), of: image) : nil
+        if let way = lastWayOut, let before = seenBefore, hypot(way.x - before.x, way.y - before.y) < 5, !failedBefore(way.x / width, way.y / height, inLast: 8) {
+            // a skip symbol with text beside it often opens a store too, so it is better to wait for the X
+            if way.isSkip, way.hasLabel, now.timeIntervalSince(waitingForX ?? now) < 60 {
+                waitingForX = waitingForX ?? now
+                return say("It's an ad", "Waiting for its X to appear.")
+            }
+            choice = (way.x / width, way.y / height, way.isSkip ? "Skipping an ad." : "Closing an ad.")
+        }
         if let choice {
             say("Moving on", choice.reason)
             if let problem = await GameWindow.tap(x: choice.x * width, y: choice.y * height, times: 1) { return pause(Interruption(problem)) }
             pendingTap = PastTap(screen: screen, x: choice.x, y: choice.y, at: Date())
-            (stuck, lastScreen, lastButtons) = (nil, [], [])
+            (stuck, lastScreen, lastButtons, lastWayOut, waitingForX) = (nil, [], [], nil, nil)
             return
         }
         if stuck == nil || ScreenNavigator.difference(stuck!.screen, screen) >= 8 { stuck = (now, screen, image) }
-        if now.timeIntervalSince(stuck!.since) > 2.5 { say("I don't know this screen", "Tap where it's needed. I'll watch and do it myself next time.") }
+        if now.timeIntervalSince(stuck!.since) > 2.5 { say("I don't know this screen", "I'm looking for a way out. If you tap where it's needed, I'll learn it.") }
     }
 
     /// It reached a level, so what the person taught it on the way was right.
     private func lessonsWorked() {
         let good = lessons.filter { Date().timeIntervalSince($0.at) < 45 }
-        (stuck, lastScreen, pendingTap, lessons, personTaps) = (nil, [], nil, [], [])
+        (stuck, lastScreen, lastWayOut, waitingForX, pendingTap, lessons, personTaps) = (nil, [], nil, nil, nil, [], [])
         guard !good.isEmpty else { return }
         for lesson in good {
             notebook.taughtTaps.removeAll { ScreenNavigator.difference($0.screen, lesson.tap.screen) <= 6 && hypot($0.x - lesson.tap.x, $0.y - lesson.tap.y) <= 0.05 }
