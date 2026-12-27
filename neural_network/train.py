@@ -4,7 +4,7 @@ It plays, the game answers right or wrong to every try, and it keeps trying unti
 solved. By then it knows where the cats were, because it found them, and it learns from that game.
 The solution is never handed over: the puzzle files are only used to answer right or wrong.
 
-    python neural_network/train.py --games 1000000
+    python neural_network/train.py --games 300000
 """
 import argparse
 import json
@@ -56,7 +56,7 @@ def loss(network, regions, state, cats, size):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--games", type=int, default=1_000_000)
+    p.add_argument("--games", type=int, default=300_000)
     p.add_argument("--sizes", type=int, nargs="+", default=list(range(5, 15)))
     p.add_argument("--test-sizes", type=int, nargs="*", default=[15, 16, 18, 20], help="sizes it is tested on but never trains on")
     p.add_argument("--hidden", type=int, default=64)

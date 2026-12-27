@@ -14,7 +14,7 @@ p = argparse.ArgumentParser()
 p.add_argument("network")
 p.add_argument("--data", default="data")
 p.add_argument("--limit", type=int, default=1000)
-p.add_argument("--trained-up-to", type=int, default=16, help="biggest board used in training")
+p.add_argument("--trained-up-to", type=int, default=14, help="biggest board used in training")
 p.add_argument("--json", help="also write the results to this file")
 a = p.parse_args()
 
