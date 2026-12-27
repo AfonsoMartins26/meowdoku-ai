@@ -1,11 +1,12 @@
 # Trained networks
 
-Both files use the [safetensors](https://github.com/huggingface/safetensors) format: a short text header that says what is inside, followed by the numbers. Load them with [MLX](https://github.com/ml-explore/mlx), as below.
+The `.safetensors` files use the [safetensors](https://github.com/huggingface/safetensors) format: a short text header that says what is inside, followed by the numbers. Load them with [MLX](https://github.com/ml-explore/mlx), as below.
 
 | File | What it is | Weights |
 |---|---|---:|
 | `board_network.safetensors` | The network that plays Meowdoku, after 300,000 games | 222,273 |
 | `button_network.safetensors` | The network that recognises the buttons between levels | 136,050 |
+| `close_network.safetensors` | The network that finds the X, or the skip symbol, of an ad | 88,551 |
 | `training_history.json` | How the first one improved: results at every board size as it played more games | |
 
 ## How good is `board_network`?

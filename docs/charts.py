@@ -11,7 +11,7 @@ import mlx.core as mx
 import numpy as np
 
 sys.path.insert(0, "neural_network")
-from game import read_puzzles
+from game import read_puzzles, symmetries
 from network import CAT, load
 
 THEMES = {
@@ -200,3 +200,73 @@ def mistakes(c):
 
 
 write("mistakes", 1040, 220, mistakes, "After studying its own mistakes the network solves more hard puzzles than after studying ordinary ones")
+
+
+# ------------------------------------------------ how it studies a level
+def studying(c):
+    wide, high, gap, down = 320, 268, 40, 48
+    spots = [(0, 0), (1, 0), (2, 0), (2, 1), (1, 1), (0, 1)]  # clockwise, because it goes round and round
+    at = [(2 + a * (wide + gap), 2 + b * (high + down)) for a, b in spots]
+    titles = ["A level it has just solved", "Seen from every side", "Mixed with practice", "A student learns from it", "Then comes an exam", "It looks for its mistakes"]
+    captions = [("It knows where every cat goes,", "so it can check its own ideas."), ("Turned, mirrored and half solved:", "one level becomes many lessons."), ("If it only studied the last level,", "it would forget all the others."),
+                ("The network that plays follows slowly,", "so one odd level cannot upset it."), ("It has to do about as well as", "the network it started from."), ("The ones it gets wrong", "are the next ones to study.")]
+    out = ""
+    for k, ((x, y), title, lines) in enumerate(zip(at, titles, captions)):
+        out += f"<rect x='{x}' y='{y}' width='{wide}' height='{high}' rx='18' fill='{c['box']}' stroke='{c['line']}' stroke-width='1.5'/><circle cx='{x + 30}' cy='{y + 31}' r='14' fill='{c['ink']}'/>"
+        out += text(x + 30, y + 36.5, str(k + 1), c["back"], 16, "middle", 700) + text(x + 54, y + 37, title, c["ink"], 18, weight=700)
+        out += "".join(text(x + wide / 2, y + high - 38 + 20 * i, line, c["quiet"], 15, "middle") for i, line in enumerate(lines))
+
+    def arrow(x, y, turn):
+        return f"<g transform='translate({x} {y}) rotate({turn})'><path d='M-13 0H5' stroke='{c['grey']}' stroke-width='3.5' stroke-linecap='round'/><path d='M3-8l12 8-12 8z' fill='{c['grey']}'/></g>"
+
+    middle = high / 2 + 2
+    out += arrow(2 + wide + gap / 2, middle, 0) + arrow(2 + 2 * wide + 1.5 * gap, middle, 0) + arrow(at[3][0] + wide / 2, high + 2 + down / 2, 90)
+    out += arrow(2 + 2 * wide + 1.5 * gap, middle + high + down, 180) + arrow(2 + wide + gap / 2, middle + high + down, 180) + arrow(at[5][0] + wide / 2, high + 2 + down / 2, -90)
+    out += text(at[5][0] + wide / 2 + 22, high + 2 + down / 2 + 5, "again, for 20 seconds", c["quiet"], 14)
+
+    # 1: the level   2: the same one from its 8 sides, at different moments
+    x, y = at[0]
+    out += board(x + 95, y + 64, 130, 5, example, set(solution.tolist()))
+    x, y = at[1]
+    shown = np.random.default_rng(3)
+    for k, way in enumerate(symmetries(5)):
+        seen, where = example[way], np.where(cats[pick][way])[0]
+        some = set(shown.permutation(where)[:shown.integers(0, 5)].tolist())
+        out += f"<g transform='translate({x + 26 + k % 4 * 70} {y + 64 + k // 4 * 70}) scale(.5)'>" + board(k * 1000, 0, 118, 5, seen, some).replace(f"translate({k * 1000} 0)", "translate(0 0)") + "</g>"
+
+    # 3: how much each kind of puzzle counts
+    x, y = at[2]
+    parts = [(c["pink"], 3, "15%", "this level"), (c["blue"], 3, "15%", "levels from before"), (c["grey"], 14, "70%", "brand-new puzzles")]
+    colors = [color for color, count, _, _ in parts for _ in range(count)]
+    out += "".join(f"<rect x='{x + 31 + k % 10 * 26}' y='{y + 62 + k // 10 * 26}' width='22' height='22' rx='6' fill='{color}'/>" for k, color in enumerate(colors))
+    for k, (color, _, share, name) in enumerate(parts):
+        out += f"<rect x='{x + 62}' y='{y + 128 + k * 25}' width='14' height='14' rx='4' fill='{color}'/>" + text(x + 124, y + 140 + k * 25, share, c["ink"], 16, "end", 700) + text(x + 134, y + 140 + k * 25, name, c["ink"], 15)
+
+    # 4: the student and the network that plays
+    x, y = at[3]
+
+    def little_network(x, y, color):
+        layers = [(x + 34 * a, [y + 26 * (i - (n - 1) / 2) for i in range(n)]) for a, n in enumerate((3, 4, 1))]
+        wires = "".join(f"<path d='M{x1} {y1:.1f}L{x2} {y2:.1f}' stroke='{color}' stroke-opacity='.4' stroke-width='1.6'/>" for (x1, a), (x2, b) in zip(layers, layers[1:]) for y1 in a for y2 in b)
+        return wires + "".join(f"<circle cx='{x1}' cy='{y1:.1f}' r='7' fill='{color}'/>" for x1, a in layers for y1 in a)
+
+    out += little_network(x + 44, y + 103, c["pink"]) + little_network(x + 200, y + 103, c["blue"]) + arrow(x + 156, y + 103, 0) + text(x + 157, y + 89, "1%", c["ink"], 16, "middle", 700)
+    out += text(x + 78, y + 172, "the student", c["ink"], 15, "middle", 700) + text(x + 78, y + 190, "learns fast", c["quiet"], 14, "middle") + text(x + 234, y + 172, "the one that plays", c["ink"], 15, "middle", 700) + text(x + 234, y + 190, "1% closer each step", c["quiet"], 14, "middle")
+
+    # 5: the exam
+    x, y = at[4]
+    out += text(x + 78, y + 127, "450", c["ink"], 38, "middle", 700) + text(x + 78, y + 149, "puzzles, always", c["quiet"], 14, "middle") + text(x + 78, y + 167, "the same ones", c["quiet"], 14, "middle")
+    for level, color, mark, title, what in ((92, c["blue"], "M-6 0l4 5 8-10", "Pass", "the new weights stay"), (160, c["pink"], "M-5-5l10 10M5-5l-10 10", "Fail", "they are thrown away")):
+        out += f"<path d='M{x + 134} {y + 126}C{x + 150} {y + 126} {x + 144} {y + level} {x + 160} {y + level}' fill='none' stroke='{c['grey']}' stroke-width='2.5'/><circle cx='{x + 174}' cy='{y + level}' r='13' fill='{color}'/>"
+        out += f"<path transform='translate({x + 174} {y + level})' d='{mark}' fill='none' stroke='#fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/>" + text(x + 195, y + level - 1, title, c["ink"], 16, weight=700) + text(x + 195, y + level + 17, what.split(" ", 2)[0] + " " + what.split(" ", 2)[1], c["quiet"], 14) + text(x + 195, y + level + 34, what.split(" ", 2)[2], c["quiet"], 14)
+
+    # 6: a batch of new puzzles, with as many mistakes as it usually makes
+    x, y = at[5]
+    right = np.mean([row["perfect"] for row in sizes["sizes"] if 10 <= row["size"] <= 14])
+    wrong = set(np.random.default_rng(8).permutation(96)[:round(96 * (1 - right))].tolist())
+    out += "".join(f"<rect x='{x + 33 + k % 16 * 16}' y='{y + 62 + k // 16 * 16}' width='13' height='13' rx='4' fill='{c['pink'] if k in wrong else c['grey']}'/>" for k in range(96))
+    out += text(x + wide / 2, y + 184, f"96 new puzzles, about {len(wrong)} mistakes", c["ink"], 15, "middle", 700)
+    return out
+
+
+write("studying", 1044, 588, studying, "How it studies a level: it looks at it from every side, mixes it with practice, a copy learns from it, an exam decides whether the new weights stay, and then it looks for its own mistakes and starts again")
