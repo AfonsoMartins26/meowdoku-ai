@@ -1,0 +1,109 @@
+{
+ "sizes": [
+  {
+   "size": 5,
+   "puzzles": 1000,
+   "trained": true,
+   "won": 1.0,
+   "perfect": 0.997
+  },
+  {
+   "size": 6,
+   "puzzles": 1000,
+   "trained": true,
+   "won": 1.0,
+   "perfect": 0.996
+  },
+  {
+   "size": 7,
+   "puzzles": 1000,
+   "trained": true,
+   "won": 1.0,
+   "perfect": 0.992
+  },
+  {
+   "size": 8,
+   "puzzles": 1000,
+   "trained": true,
+   "won": 1.0,
+   "perfect": 0.986
+  },
+  {
+   "size": 9,
+   "puzzles": 1000,
+   "trained": true,
+   "won": 1.0,
+   "perfect": 0.983
+  },
+  {
+   "size": 10,
+   "puzzles": 1000,
+   "trained": true,
+   "won": 1.0,
+   "perfect": 0.971
+  },
+  {
+   "size": 11,
+   "puzzles": 1000,
+   "trained": true,
+   "won": 1.0,
+   "perfect": 0.975
+  },
+  {
+   "size": 12,
+   "puzzles": 1000,
+   "trained": true,
+   "won": 1.0,
+   "perfect": 0.961
+  },
+  {
+   "size": 13,
+   "puzzles": 1000,
+   "trained": true,
+   "won": 0.999,
+   "perfect": 0.937
+  },
+  {
+   "size": 14,
+   "puzzles": 1000,
+   "trained": true,
+   "won": 0.999,
+   "perfect": 0.925
+  },
+  {
+   "size": 15,
+   "puzzles": 500,
+   "trained": false,
+   "won": 0.998,
+   "perfect": 0.9
+  },
+  {
+   "size": 16,
+   "puzzles": 400,
+   "trained": false,
+   "won": 0.99,
+   "perfect": 0.8475
+  },
+  {
+   "size": 18,
+   "puzzles": 150,
+   "trained": false,
+   "won": 0.98,
+   "perfect": 0.7866666666666666
+  },
+  {
+   "size": 20,
+   "puzzles": 100,
+   "trained": false,
+   "won": 0.96,
+   "perfect": 0.67
+  }
+ ],
+ "mistakes": {
+  "studied": 14,
+  "total": 200,
+  "before": 0,
+  "ordinary": 40,
+  "mistakes": 70
+ }
+}
