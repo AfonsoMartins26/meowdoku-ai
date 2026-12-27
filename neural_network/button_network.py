@@ -26,6 +26,8 @@ EXAM = 96               # buttons stored with the network, so the app can check 
 GO_ON = """Continuar|Continue|Recolher|Recolher tudo|Receber|Receber prémio|Reclamar|Resgatar|Coletar|Collect|Claim|OK|Ok|Seguinte|Próximo|Próximo nível|Next|Next level|
 Entendi|Percebi|Boa!|Fixe!|Ótimo!|Fechar|Close|Toca para continuar|Toque para continuar|Tap to continue|Toca para fechar|Toca para recolher|Toca para abrir|
 Agora não|Mais tarde|Não, obrigado|Saltar|No thanks|Later|Skip""".replace("\n", "").split("|")
+CLOSING = ["Close", "Fechar", "Skip", "Saltar"]  # the ones that also close ads
+AD_WORDS = ["Open Website", "Open store", "Abrir loja", "Abrir site", "Visit site", "Visitar site", "Ver mais", "See more", "Ad", "Anúncio", "Details", "Detalhes", "Install app", "Close-up", "Skipper", "Closer"]
 COMMON = ["Continuar"] * 3 + ["Recolher"] * 3 + ["Toca para continuar"] * 3
 STAY_AWAY = """Ver anúncio|Ver vídeo|Assistir|Assistir ao vídeo|Watch|Watch ad|Grátis|Free|Duplicar|Recolher x2|Receber x2|Recolher x3|Claim x2|Dobrar|Comprar|Comprar agora|Buy|Buy now|
 Instalar|Install|Install now|Instalar agora|Download|Transferir|Play now|Jogar agora|Saber mais|Learn more|Subscrever|Subscribe|Experimentar|Testar grátis|Try free|Avaliar|Rate us|
@@ -79,7 +81,7 @@ def draw(text, video=False):
     orange = (241 + random.randint(-14, 14), 150 + random.randint(-16, 16), 45 + random.randint(-22, 28))
     fill = tuple(random.randint(0, 255) for _ in range(3)) if random.random() < 0.35 else orange
     ink = (255, 255, 255)
-    text_only = text.startswith(("Toca", "Toque", "Tap")) or random.random() < 0.12
+    text_only = text.startswith(("Toca", "Toque", "Tap", "Saltar para", "Skip to")) or random.random() < 0.12
     if text_only:
         fill, ink = tuple(random.randint(10, 60) for _ in range(3)), (random.randint(235, 255), random.randint(205, 255), random.randint(90, 255))
     elif random.random() < 0.12:
@@ -119,6 +121,25 @@ def draw(text, video=False):
     return shrink(np.pad(pixels, pad, mode="edge"))
 
 
+def draw_small(text):
+    """The small plain buttons in the corner of an ad, such as "Close": dark on light, or the opposite."""
+    from PIL import Image, ImageDraw
+    zoom, h = 4, random.randint(20, 38)
+    light, tint = random.random() < 0.5, random.randint(0, 45)
+    fill, ink = ((255 - tint,) * 3, (random.randint(0, 80),) * 3) if light else ((tint,) * 3, (random.randint(200, 255),) * 3)
+    if random.random() < 0.2:
+        fill, ink = tuple(random.randint(0, 150) for _ in range(3)), (255, 255, 255)
+    f = font(random.randrange(len(FONTS)), int(h * random.uniform(0.38, 0.6) * zoom))
+    w = max(h, int(f.getlength(text) / zoom + h * random.uniform(0.5, 1.6)))
+    image = Image.new("RGB", (w * zoom, h * zoom), tuple(random.randint(0, 255) for _ in range(3)))
+    pen = ImageDraw.Draw(image)
+    pen.rounded_rectangle((0, 0, w * zoom - 1, h * zoom - 1), random.uniform(0.15, 0.5) * h * zoom, fill=fill)
+    pen.text((w * zoom / 2 + random.uniform(-4, 4), h * zoom / 2 + random.uniform(-4, 4)), text, font=f, fill=ink, anchor="mm")
+    pixels = np.asarray(image.resize((w, h), 4), np.float32)  # as small as on the screen
+    top, bottom, left, right = (random.randint(0, 2) for _ in range(4))
+    return shrink(pixels[top:h - bottom, left:w - right])
+
+
 def shrink(pixels):
     """To WIDTH x HEIGHT, in grey and with even contrast."""
     grey = pixels @ np.array([0.299, 0.587, 0.114], np.float32)
@@ -132,8 +153,14 @@ def shrink(pixels):
 
 
 def example():
+    if random.random() < 0.2:  # a small button of an ad
+        r = random.random()
+        word = random.choice(CLOSING) if r < 0.45 else random.choice(STAY_AWAY) if r < 0.75 else random.choice(AD_WORDS) if r < 0.9 else random_words()
+        return draw_small(word), INDEX.get(word, INDEX["something else"])
     r = random.random()
     level = f"{random.choice(['Nível', 'Nível', 'Nível', 'Level', 'NÍVEL'])} {random.choice([random.randint(1, 60), random.randint(1, 999)])}"
+    if random.random() < 0.25:  # when the big button is for a special event
+        level = f"{random.choice(['Saltar para o Nível', 'Saltar para o Nível', 'Skip to Level'])} {random.randint(1, 999)}"
     if r < 0.15:
         return draw(level), INDEX["level"]
     if r < 0.48:
