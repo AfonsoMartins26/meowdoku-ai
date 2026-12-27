@@ -106,7 +106,7 @@ Between levels the game shows gifts, prizes and rankings. A second network looks
 
 Ads all look different, but they are closed the same way: with a small **X**, or a **skip** symbol, in a top corner. A third network goes over those two corners with a little window and says what is in each spot. The hard part is what it must *not* touch: the sound button (which has a tiny x of its own), arrows, countdowns, "Open website"... It was trained on 160,000 symbols drawn by a program, never on real ads. It waits for the X to appear and taps it only after seeing it twice in the same place.
 
-On drawn corners it had never seen, it finds every way out, and in 0.08% of the empty ones it sees one that is not there. On 411 real screenshots it found the way out in all 32 that had one, and nothing in the others. Those came from only three different ads, so a new one may still surprise it. If the skip symbol has text beside it ("Open store"), it waits for the X instead, because that button does both things.
+On drawn corners it had never seen, it finds every way out (750 of 750), and in about 0.2% of the empty ones (6 of 2,500) it sees one that is not there. On 411 real screenshots it found the way out in all 32 that had one, and nothing in the others. Those came from only three different ads, so a new one may still surprise it. If the skip symbol has text beside it ("Open store"), it waits for the X instead, because that button does both things.
 
 ## Using the app
 
