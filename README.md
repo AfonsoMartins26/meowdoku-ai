@@ -109,7 +109,7 @@ Precisas de um Mac com Apple Silicon, macOS 14 ou mais recente, e do Meowdoku in
    ```bash
    app/construir.sh
    ```
-3. Dá as duas permissões que ela pede: **Gravação do Ecrã** (para ver o tabuleiro) e **Acessibilidade** (para clicar). Só olha para a janela do Meowdoku e só clica nela.
+3. Dá as duas permissões que ela pede: **Gravação do Ecrã** (para ver o tabuleiro) e **Acessibilidade** (para clicar). Só olha para a janela do Meowdoku e só clica nela. Quando as deres, ela percebe sozinha. Depois de instalares uma versão nova, carrega outra vez em **Permitir**: o macOS prende a autorização à versão exata da app.
 4. Abre um nível e carrega em **Jogar este nível** ou **Jogar sempre**.
 
 O que ela aprende fica em `~/Library/Application Support/Meowdoku IA`.

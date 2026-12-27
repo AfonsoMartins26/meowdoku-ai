@@ -79,11 +79,11 @@ const dizer = (a, b = "") => { $("fala").textContent = a; $("sub").textContent =
 function passos(e) {
   const l = [
     ["Abrir o Meowdoku", e.jogo, e.instalado ? "" : "Instala-o primeiro na App Store.", "abrir", "Abrir"],
-    ["Deixar a IA ver o jogo", e.ecra, "Liga o Meowdoku IA em Gravação do Ecrã.", "pedirEcra", "Permitir"],
-    ["Deixar a IA clicar no jogo", e.controlo, "Liga o Meowdoku IA em Acessibilidade.", "pedirControlo", "Permitir"],
+    ["Deixar a IA ver o jogo", e.ecra, "Carrega em Permitir e liga o Meowdoku IA na lista Gravação do Ecrã.", "pedirEcra", "Permitir"],
+    ["Deixar a IA clicar no jogo", e.controlo, "Carrega em Permitir e liga o Meowdoku IA na lista Acessibilidade.", "pedirControlo", "Permitir"],
   ];
   const html = l.map(([t, ok, d, a, b], i) => `<div class="passo${ok ? " feito" : ""}"><i>${ok ? "✓" : i + 1}</i><div><b>${t}</b>${ok ? "" : `<span>${d}</span><br><button data-a="${a}">${b}</button>`}</div></div>`).join("")
-    + (e.ecra && e.controlo ? "" : `<div class="passo"><i>↻</i><div><b>Já permitiste e não mudou?</b><button data-a="reiniciar">Reabrir a app</button></div></div>`);
+    + (e.ecra && e.controlo ? "" : `<div class="passo"><i>↻</i><div><b>Eu vejo sozinha quando estiver tudo</b><span>Se já aparecia ligado, é de uma versão antiga e já não conta: carrega em Permitir para renovar.</span><br><button data-a="reiniciar">Reabrir a app</button></div></div>`);
   if ($("passos").dataset.h !== html) { $("passos").innerHTML = html; $("passos").dataset.h = html; }
 }
 $("passos").addEventListener("click", (e) => { const a = e.target.dataset?.a; if (a) mac(a); });
@@ -272,7 +272,7 @@ $("rapido").addEventListener("click", () => { rapido = !rapido; botoes(); });
 async function ciclo() {
   const e = await mac("estado"), pronto = e.jogo && e.ecra && e.controlo;
   $("passos").hidden = pronto; $("visto").hidden = $("botoes").hidden = !pronto;
-  if (!pronto) { passos(e); dizer("Falta preparar umas coisas", "Só é preciso fazer isto uma vez."); return; }
+  if (!pronto) { passos(e); dizer(e.jogo ? "Faltam permissões" : "Falta abrir o jogo", e.jogo ? "Estou sempre a ver se já as tenho." : ""); return; }
   const t = await ver(), bom = t.reg && !t.erro, c = bom ? chave(t) : "";
   const parado = c && c === anterior; anterior = c;
   $("jogar").disabled = !bom && !pedido;

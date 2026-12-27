@@ -15,6 +15,13 @@ func ficheiro(_ nome: Any?) -> URL? {
     return PASTA.appendingPathComponent(n + ".txt")
 }
 
+// Uma cópia rápida da app só para perguntar ao macOS o que está permitido agora:
+// a que já está aberta pode receber uma resposta antiga até reabrir.
+if CommandLine.arguments.contains("--verificar") {
+    print(CGPreflightScreenCaptureAccess() ? 1 : 0, AXIsProcessTrusted() ? 1 : 0)
+    exit(0)
+}
+
 struct Janela { let id: CGWindowID; let pid: pid_t; let r: CGRect }  // r com origem no canto superior esquerdo
 
 /// Janelas normais no ecrã, da frente para trás.
@@ -40,7 +47,8 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithRepl
     var web: WKWebView!
     var ultima = CGRect.zero
     var alvo: SCWindow?
-    var pediuEcra = false
+    var aVerificar = false
+    var fresco = (ecra: false, controlo: false)   // última resposta da cópia rápida
     var aClicar = false            // o clique é da IA, não da pessoa
     var toques: [[Double]] = []    // onde a pessoa carregou no jogo, para a IA aprender com ela
 
@@ -96,14 +104,17 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithRepl
         Task { @MainActor in
             switch q["acao"] as? String {
             case "estado":
+                let ecra = CGPreflightScreenCaptureAccess(), controlo = AXIsProcessTrusted()
+                if !ecra || !controlo { verificar(ecra, controlo) }
                 replyHandler(["instalado": NSWorkspace.shared.urlForApplication(withBundleIdentifier: JOGO) != nil, "jogo": janelaDoJogo() != nil,
-                              "ecra": CGPreflightScreenCaptureAccess(), "controlo": AXIsProcessTrusted(), "livre": livre()], nil)
+                              "ecra": ecra || fresco.ecra, "controlo": controlo || fresco.controlo, "livre": livre()], nil)
             case "abrir": abrirJogo(); replyHandler(true, nil)
             case "pedirEcra":
-                // o macOS só mostra o pedido uma vez; depois é preciso ir às Definições
-                if !CGRequestScreenCaptureAccess() && pediuEcra { definicoes("Privacy_ScreenCapture") }
-                pediuEcra = true; replyHandler(true, nil)
+                await esquecer("ScreenCapture")
+                CGRequestScreenCaptureAccess(); definicoes("Privacy_ScreenCapture")
+                replyHandler(true, nil)
             case "pedirControlo":
+                await esquecer("Accessibility")
                 AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
                 replyHandler(true, nil)
             case "reiniciar": reiniciar(); replyHandler(true, nil)
@@ -122,12 +133,45 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithRepl
         }
     }
 
+    /// Apaga a autorização antiga desta app (e só desta). O macOS prende cada autorização à
+    /// versão exata da app: a de uma versão anterior aparece ligada nas Definições mas não vale.
+    func esquecer(_ servico: String) async {
+        _ = await correr("/usr/bin/tccutil", ["reset", servico, Bundle.main.bundleIdentifier ?? "local.meowdoku-ia"])
+    }
+
+    func correr(_ programa: String, _ argumentos: [String]) async -> String {
+        await withCheckedContinuation { c in
+            let p = Process(), saida = Pipe()
+            p.executableURL = URL(fileURLWithPath: programa); p.arguments = argumentos
+            p.standardOutput = saida; p.standardError = FileHandle.nullDevice
+            p.terminationHandler = { _ in c.resume(returning: String(decoding: saida.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)) }
+            do { try p.run() } catch { p.terminationHandler = nil; c.resume(returning: "") }
+        }
+    }
+
+    /// Pergunta com uma cópia fresca. Se as permissões já estão dadas e esta ainda não o sabe, reabre-se sozinha.
+    func verificar(_ ecra: Bool, _ controlo: Bool) {
+        guard !aVerificar, let eu = Bundle.main.executablePath else { return }
+        aVerificar = true
+        Task { @MainActor in
+            let r = await correr(eu, ["--verificar"]).split(whereSeparator: { " \n".contains($0) })
+            if r.count == 2 { fresco = (r[0] == "1", r[1] == "1") }
+            if fresco.ecra, fresco.controlo, !(ecra && controlo), Date().timeIntervalSince1970 - UserDefaults.standard.double(forKey: "reabriu") > 20 {
+                UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "reabriu") // nunca em ciclo
+                reiniciar()
+            }
+            try? await Task.sleep(for: .seconds(1.5))
+            aVerificar = false
+        }
+    }
+
     func definicoes(_ s: String) { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?\(s)")!) }
 
     func reiniciar() {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/sh")
-        p.arguments = ["-c", "sleep 0.7; /usr/bin/open \"$0\"", Bundle.main.bundlePath]
+        // espera que esta feche mesmo; se não, o "open" só a traria para a frente
+        p.arguments = ["-c", "while /bin/kill -0 $1 2>/dev/null; do sleep 0.1; done; /usr/bin/open \"$0\"", Bundle.main.bundlePath, String(getpid())]
         try? p.run()
         NSApp.terminate(nil)
     }
