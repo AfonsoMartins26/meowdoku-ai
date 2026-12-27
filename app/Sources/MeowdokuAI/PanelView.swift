@@ -110,7 +110,7 @@ private struct SetupSteps: View {
                 step(1, "Open Meowdoku", done: player.gameIsOpen, GameWindow.isInstalled ? "" : "Install it from the App Store first.", "Open") { GameWindow.openGame() }
                 step(2, "Let the AI see the game", done: player.permissions.canSee, "Press Allow and turn on Meowdoku AI in the Screen Recording list.", "Allow") { Task { await Permissions.askToSee() } }
                 step(3, "Let the AI tap on the game", done: player.permissions.canTap, "Press Allow and turn on Meowdoku AI in the Accessibility list.", "Allow") { Task { await Permissions.askToTap() } }
-                Text("I notice by myself when everything is ready. If it was already on, that was for an older version: press Allow to renew it.").foregroundStyle(theme.quiet)
+                Text("I notice by myself when everything is ready. If it was already on, that was for an older version: press Allow to renew it.").fixedSize(horizontal: false, vertical: true).foregroundStyle(theme.quiet)
                 Button("Reopen the app") { Permissions.reopenApp() }.buttonStyle(PanelButton(theme: theme, look: .off))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -123,7 +123,7 @@ private struct SetupSteps: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(name).fontWeight(.bold)
                 if !done {
-                    if !help.isEmpty { Text(help).foregroundStyle(theme.quiet) }
+                    if !help.isEmpty { Text(help).fixedSize(horizontal: false, vertical: true).foregroundStyle(theme.quiet) }
                     Button(action, action: perform).buttonStyle(PanelButton(theme: theme, look: .main)).frame(width: 120)
                 }
             }
