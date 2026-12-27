@@ -18,6 +18,6 @@ swiftc -O -swift-version 5 app/main.swift -o "$A/MacOS/MeowdokuIA" &
 swift "$T/icone.swift" app/icone.svg "$T/icone.iconset" && iconutil -c icns "$T/icone.iconset" -o "$A/Resources/icone.icns"
 wait %1
 cp app/Info.plist "$A/"
-cp app/{painel.html,aprender.js,navegar.js} pagina/{jogo,rede,ler,cerebro,botoes}.js "$A/Resources/web/"
+cp app/{painel.html,aprender.js,navegar.js,versao.txt} pagina/{jogo,rede,ler,cerebro,botoes}.js "$A/Resources/web/"
 codesign --force --sign - "Meowdoku IA.app"
 echo "pronto: Meowdoku IA.app"

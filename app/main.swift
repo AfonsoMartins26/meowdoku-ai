@@ -56,8 +56,10 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithRepl
         painel.isReleasedWhenClosed = false
         painel.center()
         // a lógica vive fora da app assinada: melhorá-la não obriga a dar permissões outra vez
-        let fora = PASTA.appendingPathComponent("web")
-        let pasta = FileManager.default.fileExists(atPath: fora.appendingPathComponent("painel.html").path) ? fora : Bundle.main.resourceURL!.appendingPathComponent("web")
+        // (se a app instalada for mais recente do que a lógica de fora, usa a da app)
+        let fora = PASTA.appendingPathComponent("web"), dentro = Bundle.main.resourceURL!.appendingPathComponent("web")
+        let versao = { (u: URL) in Int((try? String(contentsOf: u.appendingPathComponent("versao.txt"), encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "") ?? 0 }
+        let pasta = versao(fora) > versao(dentro) ? fora : dentro
         web.loadFileURL(pasta.appendingPathComponent("painel.html"), allowingReadAccessTo: pasta)
         painel.makeKeyAndOrderFront(nil)
         abrirJogo()

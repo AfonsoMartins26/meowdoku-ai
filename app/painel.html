@@ -184,6 +184,7 @@ async function navegar(f) {
   if (alvo) {
     dizer("A seguir em frente", alvo.porque);
     const r = await mac("clicar", { x: alvo.x * f.w, y: alvo.y * f.h, vezes: 1 });
+    if (PAUSA[r.erro]) return pausar(r.erro);
     if (!r.erro) esperaMuda = { mini, x: alvo.x, y: alvo.y, quando: Date.now() };
     presa = 0; miniAntes = null;
     return;
@@ -204,15 +205,21 @@ function licoesResultaram() {
   if (boas.length) { ensinados = ensinados.slice(-80); guardar("ensinados", JSON.stringify(ensinados)); numeros(); }
 }
 const chave = (t) => t.n + ":" + Array.from(t.reg).join("");
-const PORQUE = { tapado: "Há outra janela por cima do jogo.", jogo: "Perdi a janela do jogo.", controlo: "Falta a permissão de Acessibilidade." };
+// Interrupções que passam: a IA espera e continua o mesmo nível, sem desligar o "Jogar sempre".
+const PAUSA = { fora: "Estás noutra janela. Volta ao jogo e eu continuo.", tapado: "Há outra janela por cima do jogo. Afasta-a e eu continuo.", jogo: "Não vejo a janela do jogo. Quando voltar, eu continuo.", controlo: "Falta a permissão de Acessibilidade." };
+let interrompida = null; // { motivo, quando }
+function pausar(motivo) { interrompida = { motivo, quando: Date.now() }; dizer("Em pausa", PAUSA[motivo]); }
 
-let tapado = null, confuso = 0, acabado = 0;
+let tapado = null, confuso = 0, acabado = 0, plano0 = {};
 const estudados = new Set();
 async function jogar(t) {
   const c = chave(t);
-  dizer("A pensar…");
-  await espera(30);
-  const s = resolverComIA(rede, t.n, t.reg, rng), gatos = t.marca.flatMap((m, i) => (m === "gato" ? [i] : []));
+  if (plano0.c !== c) { // depois de uma pausa continua com o mesmo plano
+    dizer("A pensar…");
+    await espera(30);
+    plano0 = { c, s: resolverComIA(rede, t.n, t.reg, rng) };
+  }
+  const s = plano0.s, gatos = t.marca.flatMap((m, i) => (m === "gato" ? [i] : []));
   const parar = (a, b, continua) => { falhado = c; if (!continua) auto = false; botoes(); dizer(a, b); };
   if (!s && t.n > NMAX) return parar(`Um ${t.n}×${t.n} ainda é grande demais para mim`, "Só treinei até 10×10. Faz tu este.", true);
   if (!s) return parar("Este ainda não consigo resolver", "Faz tu este: eu vejo a solução e aprendo.", true);
@@ -226,10 +233,11 @@ async function jogar(t) {
     for (let tenta = 0; tenta < 3 && !posto; tenta++) {
       if (!aJogar) return dizer("Parei.", "Carrega em Jogar para continuar.");
       mostrar(t, plano, casa);
-      dizer(`Gato na linha ${r + 1}, coluna ${k + 1}`, `Certeza da IA: ${(Math.floor(certeza * 1000) / 10).toLocaleString("pt-PT")}%`);
       const e = await mac("clicar", { x: t.x0 + k * t.passo, y: t.y0 + r * t.passo, vezes: 2 });
-      if (e.erro === "fora") { pedido = true; return; } // a pessoa mudou de janela: continua quando voltar
-      if (e.erro) return parar(PORQUE[e.erro] || "Não consegui clicar.", "Carrega em Jogar para continuar.");
+      if (PAUSA[e.erro]) { pedido = true; return pausar(e.erro); }
+      if (e.erro) return parar("Não consegui clicar.", "Carrega em Jogar para continuar.");
+      interrompida = null;
+      dizer(`Gato na linha ${r + 1}, coluna ${k + 1}`, `Certeza da IA: ${(Math.floor(certeza * 1000) / 10).toLocaleString("pt-PT")}%`);
       posto = await gatoApareceu(t, casa);
       if (posto) break;
       // não apareceu: só volta a clicar se o tabuleiro ainda lá estiver, limpo e igual
@@ -258,7 +266,7 @@ function botoes() {
   $("feitos").textContent = feitos === 1 ? "1 nível resolvido" : `${feitos} níveis resolvidos`;
 }
 $("jogar").addEventListener("click", () => { if (aJogar || pedido) { aJogar = auto = pedido = false; } else { pedido = true; falhado = ""; } botoes(); });
-$("auto").addEventListener("click", () => { auto = !auto; if (auto) falhado = ""; botoes(); });
+$("auto").addEventListener("click", () => { auto = !auto; falhado = auto ? "" : falhado; if (!auto) { pedido = false; interrompida = null; } botoes(); });
 $("rapido").addEventListener("click", () => { rapido = !rapido; botoes(); });
 
 async function ciclo() {
@@ -268,7 +276,8 @@ async function ciclo() {
   const t = await ver(), bom = t.reg && !t.erro, c = bom ? chave(t) : "";
   const parado = c && c === anterior; anterior = c;
   $("jogar").disabled = !bom && !pedido;
-  if ((auto || pedido) && !e.livre) return dizer("Em pausa", "Estás noutra janela. Volta ao jogo e eu continuo.");
+  if ((auto || pedido) && !e.livre) return pausar("fora");
+  if (interrompida && (auto || pedido) && Date.now() - interrompida.quando < 1500) return; // dá tempo antes de voltar a tentar
   const completo = bom && t.marca.filter((m) => m === "gato").length === t.n, agora = Date.now();
   confuso = t.erro === "cores pouco claras" ? confuso || agora : 0;
   acabado = completo ? acabado || agora : 0;
