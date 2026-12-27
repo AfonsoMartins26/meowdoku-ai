@@ -43,6 +43,32 @@ public enum ScreenNavigator {
         return [Double(image.width) - width, 0].map { PixelImage.Box(x: $0, y: Double(titleBar), width: width, height: height) }
     }
 
+    /// Small plain buttons with a word in the top corners, such as the "Close" of some ads.
+    public static func smallButtons(in image: PixelImage) -> [PixelImage.Box] {
+        corners(of: image).flatMap { corner -> [PixelImage.Box] in
+            let left = Int(corner.x), top = Int(corner.y), width = Int(corner.width), height = min(Int(corner.height), image.height - top)
+            var seen = [Bool](repeating: false, count: width * height), stack: [Int] = [], found: [PixelImage.Box] = []
+            for start in seen.indices where !seen[start] {
+                let color = image.color(left + start % width, top + start / width)
+                var (x0, x1, y0, y1, area) = (width, 0, height, 0, 0)
+                seen[start] = true
+                stack.append(start)
+                while let i = stack.popLast() {
+                    let x = i % width, y = i / width
+                    area += 1
+                    (x0, x1, y0, y1) = (min(x0, x), max(x1, x), min(y0, y), max(y1, y))
+                    for (nx, ny) in [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)] where nx >= 0 && ny >= 0 && nx < width && ny < height && !seen[ny * width + nx] {
+                        if image.color(left + nx, top + ny).isClose(to: color, 10) { seen[ny * width + nx] = true; stack.append(ny * width + nx) }
+                    }
+                }
+                let w = x1 - x0 + 1, h = y1 - y0 + 1
+                guard x0 > 0, y0 > 0, x1 < width - 1, y1 < height - 1, (18...44).contains(h), w * 10 > h * 14, w < 140, area * 2 > w * h else { continue }
+                found.append(PixelImage.Box(x: Double(left + x0), y: Double(top + y0), width: Double(w), height: Double(h)))
+            }
+            return found
+        }
+    }
+
     /// A tiny picture of the screen (12 × 18), to recognise it when it comes back.
     public static func thumbnail(of image: PixelImage, titleBar: Int = 34) -> [UInt8] {
         let columns = 12, rows = 18, height = Double(image.height - titleBar)
@@ -60,6 +86,20 @@ public enum ScreenNavigator {
     /// Average difference between two thumbnails: 0 is identical, and above 10 they are different screens.
     public static func difference(_ a: [UInt8], _ b: [UInt8]) -> Double {
         a.count == b.count && !a.isEmpty ? Double(zip(a, b).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }) / Double(a.count) : .infinity
+    }
+
+    /// How much there is to see in a thumbnail. Loading screens are almost a single colour.
+    static func contrast(_ screen: [UInt8]) -> Double {
+        let mean = Double(screen.reduce(0) { $0 + Int($1) }) / Double(max(1, screen.count))
+        return screen.reduce(0) { $0 + abs(Double($1) - mean) } / Double(max(1, screen.count))
+    }
+
+    /// Is there enough on this screen to know it again? If not, any other dark screen would look like it.
+    public static func isMemorable(_ screen: [UInt8]) -> Bool { contrast(screen) > 8 }
+
+    /// Is this the screen of the lesson? The darker and emptier it is, the more alike they have to be.
+    public static func isSameScreen(_ lesson: [UInt8], _ now: [UInt8]) -> Bool {
+        isMemorable(lesson) && difference(lesson, now) < min(11, 0.35 * contrast(lesson))
     }
 
     /// The button around a tap: the patch of plain colour the person pressed.

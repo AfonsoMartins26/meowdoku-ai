@@ -61,6 +61,27 @@ final class BoardReaderTests: XCTestCase {
         XCTAssertEqual(seen.mark(in: draw(puzzle, cats: [cat], crosses: []), at: cat), .cat)
     }
 
+    /// Some ads have no X, just a small button that says "Close".
+    func testFindsSmallButtonsInTheCorners() {
+        let width = 631, height = 940
+        var bytes = [UInt8](repeating: 230, count: width * height * 4)
+        for y in 55..<83 { for x in 16..<86 where !(x > 34 && x < 68 && y > 63 && y < 75 && x % 5 < 2) { for c in 0..<3 { bytes[(y * width + x) * 4 + c] = 252 } } }
+        let found = ScreenNavigator.smallButtons(in: PixelImage(width: width, height: height, bytes: bytes))
+        XCTAssertEqual(found.count, 1)
+        XCTAssertEqual(found.first?.midX ?? 0, 51, accuracy: 1)
+        XCTAssertEqual(found.first?.midY ?? 0, 69, accuracy: 1)
+    }
+
+    /// A lesson on a black loading screen must not be repeated on every dark ad.
+    func testDarkScreensAreNotAllTheSame() {
+        func screen(_ light: (Int) -> Int) -> [UInt8] { (0..<12 * 18 * 3).map { UInt8(light($0 / 3)) } }
+        let loading = screen { $0 == 100 ? 40 : 0 }, darkAd = screen { (90..<100).contains($0) ? 160 : 3 }, ranking = screen { $0 % 12 < 6 ? 30 : 200 }
+        XCTAssertFalse(ScreenNavigator.isSameScreen(loading, darkAd))
+        XCTAssertFalse(ScreenNavigator.isSameScreen(loading, loading), "there is nothing on it to remember")
+        XCTAssertTrue(ScreenNavigator.isSameScreen(ranking, ranking.map { $0 + 3 }))
+        XCTAssertFalse(ScreenNavigator.isSameScreen(ranking, darkAd))
+    }
+
     func testNoBoard() {
         let blank = PixelImage(width: 300, height: 400, bytes: [UInt8](repeating: 200, count: 300 * 400 * 4))
         guard case .failure(.noBoard) = BoardReader.read(blank) else { return XCTFail("saw a board that is not there") }

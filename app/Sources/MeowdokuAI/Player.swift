@@ -294,19 +294,20 @@ final class Player: ObservableObject {
         }
         var choice: (x: Double, y: Double, reason: String)?, best = 0.9
         // confetti never stops falling, so it is enough that the button itself stays still
-        let all = ScreenNavigator.candidates(in: image)
+        let small = ScreenNavigator.smallButtons(in: image), all = small + ScreenNavigator.candidates(in: image)
         let boxes = all.filter { box in lastButtons.contains { abs($0.midX - box.midX) < 4 && abs($0.midY - box.midY) < 4 && abs($0.width - box.width) < 6 } }
         lastButtons = all
         for (box, opinion) in zip(boxes, await brain.opinions(of: boxes, in: image)) {
             let x = box.midX / width, y = box.midY / height
-            if opinion.movesOn > best, !failedBefore(x, y) {
+            let isSmall = small.contains { $0.midX == box.midX && $0.midY == box.midY }
+            if isSmall { // the corner of an ad: only a word that closes it will do
+                if opinion.movesOn > best, ["Close", "Fechar", "Skip", "Saltar"].contains(opinion.word), !failedBefore(x, y, inLast: 8) {
+                    (best, choice) = (opinion.movesOn, (x, y, "Closing an ad: it says “\(opinion.word)”."))
+                }
+            } else if opinion.movesOn > best, !failedBefore(x, y) {
                 best = opinion.movesOn
                 choice = (x, y, opinion.word == "level" ? "That's the button of the next level." : "I recognised “\(opinion.word)”.")
             }
-        }
-        if choice == nil, isSteady {
-            let known = notebook.taughtTaps.filter { !failedBefore($0.x, $0.y) }.map { ($0, ScreenNavigator.difference($0.screen, screen)) }.min { $0.1 < $1.1 }
-            if let (tap, difference) = known, difference < 11 { choice = (tap.x, tap.y, "I remember: you taught me this one.") }
         }
         // an ad: wait for its X, and tap it once it has been seen twice in the same place
         let seenBefore = lastWayOut
@@ -319,6 +320,10 @@ final class Player: ObservableObject {
             }
             choice = (way.x / width, way.y / height, way.isSkip ? "Skipping an ad." : "Closing an ad.")
         }
+        if choice == nil, lastWayOut == nil, isSteady {
+            let known = notebook.taughtTaps.filter { !failedBefore($0.x, $0.y) && ScreenNavigator.isSameScreen($0.screen, screen) }.min { ScreenNavigator.difference($0.screen, screen) < ScreenNavigator.difference($1.screen, screen) }
+            if let known { choice = (known.x, known.y, "I remember: you taught me this one.") }
+        }
         if let choice {
             say("Moving on", choice.reason)
             if let problem = await GameWindow.tap(x: choice.x * width, y: choice.y * height, times: 1) { return pause(Interruption(problem)) }
@@ -327,7 +332,7 @@ final class Player: ObservableObject {
             return
         }
         if stuck == nil || ScreenNavigator.difference(stuck!.screen, screen) >= 8 { stuck = (now, screen, image) }
-        if now.timeIntervalSince(stuck!.since) > 2.5 { say("I don't know this screen", "I'm looking for a way out. If you tap where it's needed, I'll learn it.") }
+        if now.timeIntervalSince(stuck!.since) > 8 { say("I don't know this screen", "I'm looking for a way out. If you tap where it's needed, I'll learn it.") }
     }
 
     /// It reached a level, so what the person taught it on the way was right.
@@ -335,7 +340,7 @@ final class Player: ObservableObject {
         let good = lessons.filter { Date().timeIntervalSince($0.at) < 45 }
         (stuck, lastScreen, lastWayOut, waitingForX, pendingTap, lessons, personTaps) = (nil, [], nil, nil, nil, [], [])
         guard !good.isEmpty else { return }
-        for lesson in good {
+        for lesson in good where ScreenNavigator.isMemorable(lesson.tap.screen) {
             notebook.taughtTaps.removeAll { ScreenNavigator.difference($0.screen, lesson.tap.screen) <= 6 && hypot($0.x - lesson.tap.x, $0.y - lesson.tap.y) <= 0.05 }
             notebook.taughtTaps = (notebook.taughtTaps + [lesson.tap]).suffix(100)
             if let button = lesson.button { brain.learnButton(button, in: lesson.image) }
