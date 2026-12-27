@@ -11,7 +11,8 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "neural_network"))
-from button_network import ButtonReader
+from button_network import ButtonReader, font
+from close_network import CloseFinder, exam, scenes
 from game import scorer, symmetries
 from learner import Learner, PuzzleMaker
 from network import FREE, BoardNetwork, load
@@ -85,6 +86,28 @@ class TrainedNetworks(unittest.TestCase):
 
     def test_button_network_passes_its_exam(self):
         self.assertGreaterEqual(ButtonReader(ROOT / "models/button_network.safetensors").exam_score(), 92)  # of 96
+
+    def test_finds_the_way_out_of_an_ad(self):
+        """In corners it has never seen, and without tapping where there is nothing to close."""
+        finder = CloseFinder(ROOT / "models/close_network.safetensors")
+        found, elsewhere, fooled = exam(finder, scenes((60, 77, True)), scenes((60, 78, False)))
+        self.assertGreaterEqual(found, 0.95)
+        self.assertLessEqual(elsewhere, 0.02)
+        self.assertLessEqual(fooled, 0.04)
+
+    def test_notices_the_text_beside_a_skip_symbol(self):
+        """A skip symbol that says "Open store" is not a plain way out."""
+        from PIL import Image, ImageDraw
+        finder = CloseFinder(ROOT / "models/close_network.safetensors")
+        for text in ("", "Open store", "Abrir loja"):
+            image = Image.new("RGB", (600, 360), (20, 20, 24))
+            pen = ImageDraw.Draw(image)
+            pen.polygon([(84, 88), (84, 112), (102, 100)], fill="white")
+            pen.rectangle((103, 88, 107, 112), fill="white")
+            pen.text((122, 100), text, font=font(0, 44), fill="white", anchor="lm")
+            found = finder.find(np.asarray(image.resize((150, 90), 4), np.float32))
+            self.assertIsNotNone(found, text)
+            self.assertEqual((found["what"], found["labelled"]), ("skip", bool(text)), text)
 
 
 if __name__ == "__main__":

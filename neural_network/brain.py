@@ -1,10 +1,11 @@
-"""The brain of the Mac app: both neural networks, waiting for questions.
+"""The brain of the Mac app: the three neural networks, waiting for questions.
 
 The app sees the game and taps on it. Everything that has to be thought is asked here, one line of
 JSON at a time, and answered the same way:
 
     {"id": 1, "do": "plan", "size": 8, "regions": [...]}        how would you solve this board?
     {"id": 2, "do": "look", "buttons": [{...}, ...]}            which of these buttons move the game on?
+    {"id": 3, "do": "find_close", "corners": [{...}, ...]}      is there an X to close an ad in these corners?
     {"do": "study", "size": 8, "regions": [...], "cats": [...]} learn from this level
     {"do": "learn_button", "button": {...}}                     this button did move the game on
 
@@ -27,6 +28,7 @@ import mlx.nn as nn
 import numpy as np
 
 from button_network import ButtonReader
+from close_network import CloseFinder
 from game import scorer
 from learner import Learner, PuzzleMaker
 from network import load, save
@@ -45,6 +47,7 @@ class Brain:
         self.has_learned = self._restore()
         self.scores = scorer(self.network, batch=128)
         self.buttons = ButtonReader(models / "button_network.safetensors", self.memory / "button_network.safetensors")
+        self.closer = CloseFinder(models / "close_network.safetensors")
         self.maker, self.learner = PuzzleMaker(tool), None
         self.random = np.random.default_rng()
         self.levels, self.homework, self.homework_until = [], [], 0.0
@@ -70,6 +73,8 @@ class Brain:
             return dict(plan=solve(self.scores, question["regions"], question["size"], self.random, question.get("patience", 3)))
         if do == "look":
             return dict(opinions=[self.buttons.opinion(self._pixels(b)) for b in question["buttons"]])
+        if do == "find_close":
+            return dict(found=[self.closer.find(self._pixels(c)) for c in question["corners"]])
         if do == "study":
             self.levels.append(question)
         elif do == "learn_button":
