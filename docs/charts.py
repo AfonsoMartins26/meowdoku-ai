@@ -270,3 +270,74 @@ def studying(c):
 
 
 write("studying", 1044, 588, studying, "How it studies a level: it looks at it from every side, mixes it with practice, a copy learns from it, an exam decides whether the new weights stay, and then it looks for its own mistakes and starts again")
+
+
+# ------------------------------------------------ how the pieces fit together
+def weights_in(file):
+    return sum(w.size for name, w in mx.load(f"models/{file}.safetensors").items() if not name.startswith("exam"))
+
+
+def pieces(c):
+    def card(x, y, w, h, fill=None):
+        return f"<rect x='{x}' y='{y}' width='{w}' height='{h}' rx='18' fill='{fill or c['box']}' stroke='{c['line']}' stroke-width='1.5'/>"
+
+    def arrow(x1, y1, x2, y2, words, above=True):
+        turn = math.degrees(math.atan2(y2 - y1, x2 - x1))
+        head = f"<path transform='translate({x2} {y2}) rotate({turn})' d='M-10-8L4 0-10 8z' fill='{c['grey']}'/>"
+        return f"<path d='M{x1} {y1}L{x2 - 8 * math.cos(math.radians(turn)):.1f} {y2}' stroke='{c['grey']}' stroke-width='3.5' stroke-linecap='round'/>" + head + text((x1 + x2) / 2, y1 + (-13 if above else 25), words, c["ink"], 15, "middle", 700)
+
+    # the game
+    out = card(2, 2, 250, 372) + text(127, 40, "Meowdoku", c["ink"], 20, "middle", 700) + text(127, 62, "the real game", c["quiet"], 15, "middle")
+    out += board(42, 92, 170, 5, example, {int(k) for k in solution[:3]}) + "".join(f"<circle cx='{82 + 30 * k}' cy='300' r='11' fill='{c['line']}'/>" for k in range(4)) + text(127, 346, "an ordinary Mac window", c["quiet"], 14, "middle")
+    # the app
+    out += card(382, 2, 250, 372) + text(507, 40, "The Mac app", c["ink"], 20, "middle", 700) + text(507, 62, "Swift", c["quiet"], 15, "middle")
+    out += f"<path d='M437 140q70-56 140 0q-70 56-140 0z' fill='{c['back']}' stroke='{c['ink']}' stroke-width='4' stroke-linejoin='round'/><circle cx='507' cy='140' r='20' fill='{c['blue']}'/><circle cx='507' cy='140' r='8' fill='{c['back']}'/>" + text(507, 198, "Eyes: finds the board", c["ink"], 15, "middle", 700)
+    out += f"<path transform='translate(485 224) scale(1.9)' d='M9 14V4a3 3 0 0 1 6 0v8l7 2q3 1 2.500 4l-1.500 7q-.6 3-4 3h-6q-2.500 0-4-2l-6-8q-1.500-2 .5-3.500t4 .5z' fill='{c['back']}' stroke='{c['ink']}' stroke-width='2.1' stroke-linejoin='round'/>" + text(507, 308, "Hands: taps the cells", c["ink"], 15, "middle", 700)
+    out += text(507, 346, "checks each answer before tapping", c["quiet"], 14, "middle")
+    # the brain
+    out += card(762, 2, 276, 372) + text(900, 40, "The brain", c["ink"], 20, "middle", 700) + text(900, 62, "Python, three networks", c["quiet"], 15, "middle")
+    for k, (file, name, asks, color) in enumerate((("board_network", "Board network", "Where are the cats?", c["pink"]), ("button_network", "Button network", "Which button goes on?", c["blue"]), ("close_network", "Close network", "Where is the X of this ad?", c["view"]))):
+        y = 84 + k * 82
+        out += f"<rect x='780' y='{y}' width='240' height='72' rx='12' fill='{c['back']}' stroke='{c['line']}' stroke-width='1.5'/><rect x='780' y='{y + 14}' width='5' height='44' rx='2.5' fill='{color}'/>"
+        out += text(798, y + 25, name, c["ink"], 16, weight=700) + text(798, y + 44, asks, c["quiet"], 14) + text(798, y + 62, f"{weights_in(file):,} weights", c["quiet"], 13)
+    out += text(900, 354, "studies every level it plays", c["ink"], 15, "middle", 700)
+
+    return out + arrow(262, 150, 372, 150, "picture") + arrow(372, 250, 262, 250, "taps", False) + arrow(642, 150, 752, 150, "question") + arrow(752, 250, 642, 250, "answer", False)
+
+
+write("pieces", 1040, 376, pieces, "The app takes pictures of the game and asks the three networks, in Python, what to do. Then it taps")
+
+
+# ------------------------------------------------ what the other two networks look at
+def other_networks(c):
+    def verdict(x, y, kind):
+        color, mark = {"tap": (c["blue"], "M-5 0l3.500 4.500 7-9"), "wait": (c["view"], "M0-5v5l4 2.500"), "no": (c["grey"], "M-4.500-4.500l9 9M4.500-4.500l-9 9")}[kind]
+        return f"<circle cx='{x}' cy='{y}' r='11' fill='{color}'/><path transform='translate({x} {y})' d='{mark}' fill='none' stroke='#fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/>"
+
+    out = ""
+    for x, title, subtitle in ((2, "Network 2: buttons", "Does pressing it move the game on?"), (532, "Network 3: ads", "Is there a way out in the top corners?")):
+        out += f"<rect x='{x}' y='2' width='506' height='330' rx='18' fill='{c['box']}' stroke='{c['line']}' stroke-width='1.5'/>" + text(x + 24, 40, title, c["ink"], 20, weight=700) + text(x + 24, 64, subtitle, c["quiet"], 15)
+
+    for k, (label, kind) in enumerate((("Continue", "tap"), ("Watch ad", "no"), ("Level 12", "tap"), ("Buy", "no"), ("Collect", "tap"), ("Install", "no"))):
+        x, y = 26 + k % 2 * 236, 92 + k // 2 * 62
+        out += f"<rect x='{x}' y='{y}' width='170' height='46' rx='23' fill='#ee9a35'/>" + text(x + 85, y + 30, label, "#ffffff", 19, "middle", 700) + verdict(x + 194, y + 23, kind)
+
+    # the window that goes over the corner of an ad
+    out += "<clipPath id='ad'><rect x='556' y='88' width='222' height='178' rx='12'/></clipPath><g clip-path='url(#ad)'><rect x='556' y='88' width='222' height='178' fill='#5b4bb5'/><circle cx='600' cy='250' r='92' fill='#8f6fe0'/><circle cx='742' cy='226' r='60' fill='#3c2f86'/><rect x='556' y='232' width='222' height='34' fill='#2f2468'/></g>"
+    for k in range(4):
+        out += f"<rect x='{584 + k * 33}' y='{128 - 5 * k}' width='38' height='38' rx='5' fill='none' stroke='#ffffff' stroke-width='2' stroke-dasharray='5 5' stroke-opacity='{.25 + .15 * k:.2f}'/>"
+    out += f"<circle cx='746' cy='120' r='16' fill='#15102e'/><path d='M740 114l12 12M752 114l-12 12' stroke='#fff' stroke-width='3' stroke-linecap='round'/><rect x='724' y='98' width='44' height='44' rx='6' fill='none' stroke='{c['view']}' stroke-width='4'/>"
+
+    def symbol(x, y, inside, width=34):
+        return f"<rect x='{x}' y='{y - 17}' width='{width}' height='34' rx='17' fill='#241c33' stroke='{c['line']}' stroke-width='1.5'/><g transform='translate({x + 17} {y})' fill='#fff' stroke='#fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'>{inside}</g>"
+
+    skip = "<path d='M-6-6v12l8-6z' stroke-width='1.5'/><path d='M6-6v12' fill='none'/>"
+    out += symbol(806, 112, "<path d='M-5.500-5.500l11 11M5.500-5.500l-11 11' fill='none'/>") + symbol(846, 112, skip)
+    out += f"<rect x='886' y='95' width='60' height='34' rx='17' fill='#ffffff' stroke='{c['grey']}' stroke-width='1.5'/>" + text(916, 117, "Close", "#2b1b3d", 14, "middle") + verdict(964, 112, "tap") + text(981, 117, "taps it", c["ink"], 14, weight=700)
+    out += symbol(806, 172, skip, 116) + text(836, 177, "Open store", "#ffffff", 14, weight=700) + verdict(942, 172, "wait") + text(960, 169, "waits for", c["ink"], 14, weight=700) + text(960, 186, "the X", c["ink"], 14, weight=700)
+    out += symbol(806, 232, "<path d='M-8-2.500h3l5-4.500v14l-5-4.500h-3z' stroke-width='1.2'/><path d='M4-2.500l5 5M9-2.500l-5 5' fill='none' stroke-width='1.8'/>") + symbol(848, 232, "<path d='M-7 0h14M2-5l5 5-5 5' fill='none'/>") + symbol(890, 232, "") + text(907, 237, "5 s", "#ffffff", 13, "middle", 700) + verdict(946, 232, "no") + text(963, 237, "leaves it", c["ink"], 14, weight=700)
+    out += text(255, 304, "It learned from 192,000 buttons drawn by a program", c["quiet"], 15, "middle") + text(785, 304, "It learned from 160,000 symbols drawn by a program, never from ads", c["quiet"], 15, "middle")
+    return out
+
+
+write("others", 1040, 334, other_networks, "The second network tells the buttons that move the game on from the others, and the third finds the X of an ad and leaves everything else alone")
