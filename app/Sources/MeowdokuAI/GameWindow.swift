@@ -33,15 +33,25 @@ struct GameWindow {
         return front?.bundleIdentifier == gameID || front?.processIdentifier == getpid()
     }
 
-    /// Normal windows on screen, from front to back.
-    private static func onScreen() -> [GameWindow] {
+    /// Normal windows on screen, from front to back. With `floating`, also the ones that macOS
+    /// keeps above them, such as its own messages.
+    private static func onScreen(floating: Bool = false) -> [GameWindow] {
         let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         return list.compactMap { info in
             guard let id = info[kCGWindowNumber as String] as? CGWindowID, let process = info[kCGWindowOwnerPID as String] as? pid_t,
                   let bounds = info[kCGWindowBounds as String] as? NSDictionary, let frame = CGRect(dictionaryRepresentation: bounds),
-                  process == getpid() || info[kCGWindowLayer as String] as? Int == 0 else { return nil }
+                  floating || process == getpid() || info[kCGWindowLayer as String] as? Int == 0 else { return nil }
             return GameWindow(id: id, process: process, frame: frame)
         }
+    }
+
+    /// Is the game the first thing at this point? A tap must never land on anything else.
+    private func isOnTop(at point: CGPoint) -> Bool {
+        Self.onScreen(floating: true).first { window in
+            // some apps keep an invisible window over the whole screen, and those let taps through
+            let fillsScreen = NSScreen.screens.contains { window.frame.width >= $0.frame.width && window.frame.height >= $0.frame.height }
+            return window.frame.contains(point) && (window.id == id || !fillsScreen)
+        }?.id == id
     }
 
     // MARK: Seeing it
@@ -78,7 +88,7 @@ struct GameWindow {
             try? await Task.sleep(for: .milliseconds(350))
         }
         let point = CGPoint(x: game.frame.minX + x, y: game.frame.minY + y)
-        guard onScreen().first(where: { $0.frame.contains(point) })?.id == game.id else { return .covered }
+        guard game.isOnTop(at: point) else { return .covered }
 
         let mouse = CGEvent(source: nil)?.location
         isTapping = true
@@ -101,7 +111,7 @@ struct GameWindow {
     static func watchPersonTaps(_ handler: @escaping @MainActor (Double, Double) -> Void) {
         NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { _ in
             MainActor.assumeIsolated {
-                guard !isTapping, let game = find(), let point = CGEvent(source: nil)?.location, onScreen().first(where: { $0.frame.contains(point) })?.id == game.id else { return }
+                guard !isTapping, let game = find(), let point = CGEvent(source: nil)?.location, game.isOnTop(at: point) else { return }
                 handler(point.x - game.frame.minX, point.y - game.frame.minY)
             }
         }
