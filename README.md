@@ -4,7 +4,9 @@ Uma rede neuronal feita e treinada do zero que aprende sozinha a jogar **Meowdok
 
 Ninguém lhe disse as regras. Ela tenta, o jogo responde certo ou errado, e ela ajusta-se. Ao fim de 1 milhão de jogos resolve praticamente todos os puzzles até 10×10, e há uma app para Mac que a põe a jogar no jogo verdadeiro.
 
-<img src="docs/app.jpg" width="270" align="right" alt="A app Meowdoku IA a jogar um tabuleiro 8×8">
+![O Meowdoku à esquerda e a app à direita, a meio de um nível 10×10](docs/jogo-a-meio.png)
+
+*O jogo verdadeiro à esquerda, a app à direita. Os gatos esbatidos são os que ela ainda vai pôr.*
 
 **O que faz**
 
@@ -17,8 +19,6 @@ Ninguém lhe disse as regras. Ela tenta, o jogo responde certo ou errado, e ela 
 **Sem IA já feita.** Não usa Claude, OpenAI nem nenhum modelo pronto, nem precisa de internet. São duas redes pequenas, treinadas aqui, que correm no teu computador. O resto é código normal.
 
 [Descarregar a app para Mac](https://github.com/AfonsoMartins26/meowdoku-ia/releases/latest)
-
-<br clear="right">
 
 ## Como é a rede por dentro
 
@@ -77,7 +77,11 @@ Puzzles resolvidos **sem um único erro**, num teste à parte com cerca de 4000 
 | 9×9 | 97,4% | **98,7%** |
 | 10×10 | 96,4% | **98,7%** |
 
-Com as 3 vidas do jogo, ganha pelo menos 99,9% em todos os tamanhos. Nos 9 níveis do jogo verdadeiro que esta versão já viu, acertou em todos à primeira.
+Com as 3 vidas do jogo, ganha pelo menos 99,9% em todos os tamanhos. Dos 13 primeiros níveis do jogo verdadeiro que esta versão viu, acertou em 12 à primeira. No outro, repensou antes de jogar e também o resolveu.
+
+![O mesmo nível já resolvido, com os 10 gatos no sítio e a app a dizer "Nível resolvido!"](docs/jogo-resolvido.png)
+
+*O mesmo nível 22, um 10×10, resolvido em 10 jogadas e sem erros. A app já está a estudá-lo.*
 
 ### Continua a aprender enquanto joga
 
@@ -87,6 +91,8 @@ Com as 3 vidas do jogo, ganha pelo menos 99,9% em todos os tamanhos. Nos 9 níve
 </picture>
 
 Depois de cada nível, a app estuda-o e procura puzzles em que ainda falha, porque é com os erros que mais aprende. Antes de guardar pesos novos, faz um exame: se piorou, deita-os fora.
+
+**Um caso real:** o nível 23, um 10×10, foi o único em que não acertou à primeira. A rede original só o resolve em 2 de 9 sorteios, com até 60 tentativas em cada um. Depois de o estudar, passou a acertar logo à primeira.
 
 ### A segunda rede: os botões
 
